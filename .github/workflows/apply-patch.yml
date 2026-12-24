@@ -1,0 +1,31 @@
+name: Apply patch
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        required: true
+      message:
+        required: true
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Apply patch and push
+        env:
+          PATCH_URL: ${{ inputs.url }}
+          MSG: ${{ inputs.message }}
+        run: |
+          set -euo pipefail
+          curl -fsSL "$PATCH_URL" -o /tmp/change.patch
+          git apply --whitespace=nowarn /tmp/change.patch
+          git add -A
+          git config user.name 'SugarApe'
+          git config user.email '120519865+mysugarape@users.noreply.github.com'
+          git commit -m "$MSG"
+          git push origin HEAD:main
