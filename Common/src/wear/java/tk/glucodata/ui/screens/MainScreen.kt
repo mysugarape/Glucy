@@ -71,7 +71,9 @@ import tk.glucodata.WearJournalSync
 import tk.glucodata.data.journal.WearJournalIobDisplay
 import tk.glucodata.sensorReadingAge
 import tk.glucodata.ui.WearGlucoseStore
-import tk.glucodata.ui.WearNavigationRow
+import tk.glucodata.ui.CockpitButton
+import tk.glucodata.ui.CockpitListItem
+import tk.glucodata.ui.symbols.Symbols
 import tk.glucodata.ui.components.TrendArrowCanvas
 
 private const val TICK_MS = 30_000L
@@ -135,11 +137,8 @@ internal fun trendArrow(rate: Float): String = runCatching {
 
 @Composable
 fun MainScreen(
-    onOpenSettings: () -> Unit,
-    onOpenSensor: () -> Unit,
+    onOpenMenu: () -> Unit,
     onOpenReadings: () -> Unit,
-    onOpenCalibrations: () -> Unit,
-    onOpenJournal: () -> Unit = {},
     onCalibrateReading: (GlucosePoint) -> Unit = {},
     onAddJournalAt: ((GlucosePoint) -> Unit)? = null,
 ) {
@@ -346,36 +345,32 @@ fun MainScreen(
                 // The phone puts History under the readings; same here.
                 item {
                     Box(Modifier.padding(horizontal = 18.dp)) {
-                        WearNavigationRow(stringResource(R.string.historyname), onClick = onOpenReadings)
+                        CockpitListItem(
+                            title = stringResource(R.string.historyname),
+                            icon = Symbols.HistoryFilled,
+                            onClick = onOpenReadings,
+                        )
                     }
                 }
             }
+            // Sensor status stays on the dashboard as information. Sensor,
+            // calibration, journal, alarms, exchange and settings live in the
+            // Menu so each area has exactly one entry point.
             item {
                 SensorCard(
                     snapshot?.sensorId,
                     revision,
                     now,
-                    onOpenSensor,
                     modifier = Modifier.padding(horizontal = 18.dp),
                 )
             }
             item {
-                Box(Modifier.padding(horizontal = 18.dp)) {
-                    WearNavigationRow(stringResource(R.string.calibration), onClick = onOpenCalibrations)
-                }
-            }
-            // Only offered when the phone reports the journal as enabled, so the
-            // row never leads to a screen that can do nothing.
-            if (ReadingActions.journalAvailable()) {
-                item {
-                    Box(Modifier.padding(horizontal = 18.dp)) {
-                        WearNavigationRow(stringResource(R.string.journal_title), onClick = onOpenJournal)
-                    }
-                }
-            }
-            item {
-                Box(Modifier.padding(horizontal = 18.dp)) {
-                    WearNavigationRow(stringResource(R.string.settings), onClick = onOpenSettings)
+                Box(Modifier.padding(horizontal = 18.dp, vertical = 4.dp)) {
+                    CockpitButton(
+                        text = stringResource(R.string.wear_menu_title),
+                        onClick = onOpenMenu,
+                        leadingIcon = Symbols.ListFilled,
+                    )
                 }
             }
         }
@@ -387,7 +382,6 @@ private fun SensorCard(
     sensorId: String?,
     revision: Long,
     now: Long,
-    onOpenSensor: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val id = sensorId
@@ -425,7 +419,6 @@ private fun SensorCard(
                     )
                 }
             }
-            .clickable(onClick = onOpenSensor)
             .padding(start = 17.dp, end = 13.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -448,7 +441,6 @@ private fun SensorCard(
             signalText?.let {
                 Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Text("›", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
