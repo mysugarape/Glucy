@@ -1,0 +1,24 @@
+name: Apply AutoSwitch patch (temp)
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  apply:
+    if: "!contains(github.event.head_commit.message, '[apply-patch]')"
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Apply patch
+        run: |
+          cat .apply-patch/p0 .apply-patch/p1 .apply-patch/p2 .apply-patch/p3 .apply-patch/p4 .apply-patch/p5 .apply-patch/p6 .apply-patch/p7 | gzip -dc > /tmp/autoswitch.patch
+          git apply --whitespace=nowarn /tmp/autoswitch.patch
+          rm -rf .apply-patch .github/workflows/apply-autoswitch-temp.yml
+          git config user.name "Freebuff"
+          git config user.email "freebuff@users.noreply.github.com"
+          git add -A
+          git commit -m "Automatischen Sensorwechsel absichern und Diagnose ergänzen [apply-patch]"
+          git push
