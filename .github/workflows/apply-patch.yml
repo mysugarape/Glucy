@@ -12,13 +12,27 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Apply
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          set -euo pipefail
-          base64 -d patch.b64 | gunzip > /tmp/x.patch
-          git apply --whitespace=nowarn /tmp/x.patch
-          git config user.name freebuff
-          git config user.email freebuff@users.noreply.github.com
-          git rm -q patch.b64 .github/workflows/apply-patch.yml
-          git add -A
-          git commit -m '${{ inputs.message }}'
-          git push
+          set -x
+          if ! (
+            base64 -d patch.b64 | gzip -dc > /tmp/x.patch
+            git apply --whitespace=nowarn /tmp/x.patch
+            git config user.name freebuff
+            git config user.email freebuff@users.noreply.github.com
+            git rm -q patch.b64 .github/workflows/apply-patch.yml
+            git add -A
+            git commit -m 'Etappe 5: Cockpit-WFF-Zifferblatt, Wear-Tests, ChartScreen-Aufraeumen'
+            git push
+          ) 2>/tmp/err; then
+            python3 - <<'PY'
+          import os, json, base64, urllib.request
+          token = os.environ['GH_TOKEN']
+          data = open('/tmp/err').read()[-5000:]
+          body = json.dumps({'message': 'temp error', 'content': base64.b64encode(data.encode()).decode()}).encode()
+          req = urllib.request.Request('https://api.github.com/repos/mysugarape/Glucy/contents/apply-error.txt', method='PUT', headers={'Authorization': f'Bearer {token}', 'Content-Type': 'application/json'}, data=body)
+          urllib.request.urlopen(req)
+          PY
+            exit 1
+          fi
