@@ -59,7 +59,7 @@ import java.util.Locale
 import tk.glucodata.ui.symbols.Symbols
 
 enum class LogType {
-    TRACE, LOGCAT, BLE_ERRORS
+    TRACE, LOGCAT, BLE_ERRORS, AUTO_SWITCH
 }
 
 private const val LOG_TAIL_BYTES = 50L * 1024L
@@ -69,6 +69,7 @@ private fun LogType.fileName(): String? = when (this) {
     LogType.TRACE -> "logs/trace.log"
     LogType.LOGCAT -> "logs/logcat.txt"
     LogType.BLE_ERRORS -> null
+    LogType.AUTO_SWITCH -> tk.glucodata.AutoSwitchDiag.fileName()
 }
 
 private fun LogType.exportName(): String {
@@ -77,6 +78,7 @@ private fun LogType.exportName(): String {
         LogType.TRACE -> "juggluco-trace-$stamp.log"
         LogType.LOGCAT -> "juggluco-logcat-$stamp.txt"
         LogType.BLE_ERRORS -> "juggluco-ble-errors-$stamp.txt"
+        LogType.AUTO_SWITCH -> "glucodata-sensorwechsel-$stamp.txt"
     }
 }
 
@@ -176,7 +178,7 @@ fun DebugSettingsScreen(navController: NavController) {
 
     fun exportSource(type: LogType): DebugLogExportSource? {
         val source = when (type) {
-            LogType.TRACE, LogType.LOGCAT -> DebugLogExportSource.FileContent(
+            LogType.TRACE, LogType.LOGCAT, LogType.AUTO_SWITCH -> DebugLogExportSource.FileContent(
                 File(context.filesDir, requireNotNull(type.fileName()))
             )
             LogType.BLE_ERRORS -> DebugLogExportSource.TextContent(bleErrorHistoryText())
@@ -198,7 +200,7 @@ fun DebugSettingsScreen(navController: NavController) {
         isRecording = when (logType) {
             LogType.TRACE -> Natives.islogging()
             LogType.LOGCAT -> Natives.islogcat()
-            LogType.BLE_ERRORS -> false
+            LogType.BLE_ERRORS, LogType.AUTO_SWITCH -> false
         }
         loading = true
         var lastStamp = -1L
@@ -341,6 +343,7 @@ fun DebugSettingsScreen(navController: NavController) {
                                 LogType.TRACE -> Natives.zeroLog()
                                 LogType.LOGCAT -> Natives.zeroLogcat()
                                 LogType.BLE_ERRORS -> BleErrorHistory.clear()
+                                LogType.AUTO_SWITCH -> tk.glucodata.AutoSwitchDiag.clear()
                             }
                             snapshot = LogSnapshot()
                         },
@@ -368,7 +371,7 @@ fun DebugSettingsScreen(navController: NavController) {
                 )
             }
 
-            AnimatedVisibility(visible = logType != LogType.BLE_ERRORS) {
+            AnimatedVisibility(visible = logType == LogType.TRACE || logType == LogType.LOGCAT) {
                 MasterSwitchCard(
                     title = stringResource(R.string.debug_record_title),
                     subtitle = stringResource(
@@ -394,6 +397,7 @@ fun DebugSettingsScreen(navController: NavController) {
                 LogType.TRACE to stringResource(R.string.trace_log),
                 LogType.LOGCAT to stringResource(R.string.logcat),
                 LogType.BLE_ERRORS to stringResource(R.string.ble_error_history),
+                LogType.AUTO_SWITCH to stringResource(R.string.auto_switch_diag),
             )
             val logTypes = remember(bleErrorsAvailable) {
                 LogType.entries.filter { it != LogType.BLE_ERRORS || bleErrorsAvailable }

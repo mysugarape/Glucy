@@ -51,14 +51,18 @@ internal fun resolvePeerGone(
     autoSwitchEnabled: Boolean,
     undiscoverableForMs: Long,
     graceMs: Long,
+    msSincePeerReport: Long = -1L,
+    silentAfterMs: Long = Long.MAX_VALUE,
 ): Boolean {
     if (!autoSwitchEnabled) return false
-    // Discovery alone decides, and only after its grace. A send that did not
-    // land used to count as the peer gone on the spot; a busy or dozing Data
-    // Layer drops one without the peer going anywhere, and an empty capability
-    // snapshot can be just as brief, so neither may skip the grace: acting early
-    // pulled a device onto a sensor the peer was still reading.
-    return undiscoverableForMs >= 0L && undiscoverableForMs >= graceMs
+    // Discovery decides first, and only after its grace. An empty snapshot can
+    // be brief, so it must not skip the grace and pull a device onto a sensor
+    // the peer is still reading.
+    if (undiscoverableForMs >= 0L && undiscoverableForMs >= graceMs) return true
+    // The explicit heartbeat deadline: a peer that has not reported within the
+    // automatic-switching silence window is gone even if the cached discovery
+    // snapshot still lists it. (-1 means no report has ever been seen.)
+    return msSincePeerReport >= 0L && silentAfterMs > 0L && msSincePeerReport >= silentAfterMs
 }
 
 /**
@@ -239,8 +243,11 @@ object SensorOwnershipRuntime {
      * left at home would keep the phone off its sensor for the whole timeout.
      * The user opted into the extra traffic by turning the switch on.
      */
-    private const val AUTO_SWITCH_HEARTBEAT_MS = 5L * 60_000L
+    private const val AUTO_SWITCH_HEARTBEAT_MS = 2L * 60_000L
     private const val AUTO_SWITCH_PEER_SILENT_AFTER_MS = 2L * AUTO_SWITCH_HEARTBEAT_MS + 60_000L
+
+    /** How often automatic switching refreshes capability discovery by itself. */
+    private const val DISCOVERY_REFRESH_MS = 2L * 60_000L
 
     /** How long discovery must find no peer before that counts as it leaving. */
     private const val PEER_UNDISCOVERABLE_GRACE_MS = 30_000L
@@ -340,6 +347,11 @@ object SensorOwnershipRuntime {
     /** When discovery first came back empty; 0 while the peer is being found. */
     @Volatile private var peerUndiscoverableSince = 0L
 
+    /** Local time of the last real peer ownership report; 0 when none yet. */
+    @Volatile private var lastPeerReportAtMs = 0L
+
+    @Volatile private var lastDiscoveryRefreshAtMs = 0L
+
     @Volatile private var started = false
 
     private fun key(serial: String): String =
@@ -364,7 +376,30 @@ object SensorOwnershipRuntime {
                     .onFailure { Log.stack(LOG_ID, "recover disabled companion routing", it) }
             }
         }
+        if (autoSwitchEnabled()) AutoSwitchAlarm.sync(true)
         Log.i(LOG_ID, "sensor ownership arbitration started")
+        AutoSwitchDiag.log("ownership started", "device=${if (Applic.isWearable) "watch" else "phone"} auto=${autoSwitchEnabled()} peer=${MessageSender.getPeerState()}")
+    }
+
+    /**
+     * Wake-capable tick from [AutoSwitchAlarm]. Runs on the same single thread
+     * as the ordinary tick so arbitration is never re-entered.
+     */
+    @JvmStatic
+    fun wakeTick(done: (() -> Unit)? = null) {
+        if (!started) start()
+        if (!autoSwitchEnabled()) {
+            done?.invoke()
+            return
+        }
+        AutoSwitchAlarm.sync(true)
+        executor.execute {
+            try {
+                runCatching { announceAndReconcile() }.onFailure { Log.stack(LOG_ID, "wake tick", it) }
+            } finally {
+                done?.invoke()
+            }
+        }
     }
 
     /** A local driver accepted a reading — the evidence that we hold a sensor. */
@@ -507,6 +542,8 @@ object SensorOwnershipRuntime {
         // Hearing from the peer is proof it is there, whatever the last send said.
         peerDeliverable = true
         val now = System.currentTimeMillis()
+        lastPeerReportAtMs = now
+        AutoSwitchDiag.log("peer report", "sensor=${report.first} owns=${report.second} readingMs=${report.third}")
         val id = key(report.first)
         // Before storing: the previous word may have come under another spelling.
         val previousOwns = peerReportFor(report.first)?.owns
@@ -599,8 +636,25 @@ object SensorOwnershipRuntime {
     }
 
     private fun announceAndReconcile() {
+        val now = System.currentTimeMillis()
+        if (autoSwitchEnabled() && now - lastDiscoveryRefreshAtMs >= DISCOVERY_REFRESH_MS) {
+            lastDiscoveryRefreshAtMs = now
+            refreshDiscovery("periodic")
+        }
         announce()
         reconcile()
+    }
+
+    /** Re-asks Play Services who is reachable; the cached node set can be stale. */
+    private fun refreshDiscovery(reason: String) {
+        runCatching {
+            val sender = MessageSender.getMessageSender() ?: return@runCatching
+            AutoSwitchDiag.log("discovery refresh", "reason=$reason")
+            MessageSender.scope.launch {
+                runCatching { sender.findWearDevicesWithApp() }
+                    .onFailure { Log.stack(LOG_ID, "discovery refresh", it) }
+            }
+        }.onFailure { Log.stack(LOG_ID, "refreshDiscovery", it) }
     }
 
     /**
@@ -625,6 +679,7 @@ object SensorOwnershipRuntime {
         // its full timeout, and doing that once per sensor would starve the tick
         // this runs on.
         var probed = false
+        var probeDelivered = true
         sensors().forEach { serial ->
             val owns = holdsSensor(serial, now)
             val newest = localReadings[key(serial)] ?: 0L
@@ -649,11 +704,21 @@ object SensorOwnershipRuntime {
                     Log.i(LOG_ID, "peer ${if (delivered) "reachable again" else "unreachable"}")
                     peerDeliverable = delivered
                 }
+                probeDelivered = delivered
+                AutoSwitchDiag.log("heartbeat send", "sensor=$serial owns=$owns delivered=$delivered")
+                if (!delivered) {
+                    // Do not wait for the periodic refresh: a failed send is the
+                    // earliest hint the peer left, so re-ask discovery now.
+                    refreshDiscovery("heartbeat send failed")
+                }
             } else {
                 MessageSender.sendSyncMessage(WearMessagePath.SYNC2_OWN, payload)
+                AutoSwitchDiag.log("ownership announce", "sensor=$serial owns=$owns")
             }
             lastAnnounced[id] = announced
-            lastAnnouncedAt[id] = now
+            // A failed probe is tried again on the next minute tick, not only
+            // after another full heartbeat interval.
+            if (!autoSwitch || probeDelivered) lastAnnouncedAt[id] = now
         }
     }
 
@@ -683,11 +748,17 @@ object SensorOwnershipRuntime {
         return System.currentTimeMillis() - since
     }
 
-    private fun peerGone(autoSwitch: Boolean): Boolean = resolvePeerGone(
-        autoSwitchEnabled = autoSwitch,
-        undiscoverableForMs = undiscoverableForMs(),
-        graceMs = PEER_UNDISCOVERABLE_GRACE_MS,
-    )
+    private fun peerGone(autoSwitch: Boolean): Boolean {
+        val now = System.currentTimeMillis()
+        val sinceReport = if (lastPeerReportAtMs > 0L) now - lastPeerReportAtMs else -1L
+        return resolvePeerGone(
+            autoSwitchEnabled = autoSwitch,
+            undiscoverableForMs = undiscoverableForMs(),
+            graceMs = PEER_UNDISCOVERABLE_GRACE_MS,
+            msSincePeerReport = sinceReport,
+            silentAfterMs = AUTO_SWITCH_PEER_SILENT_AFTER_MS,
+        )
+    }
 
     /**
      * Capability discovery found, or stopped finding, the other device. This is
@@ -699,6 +770,7 @@ object SensorOwnershipRuntime {
     fun onPeerReachabilityChanged(reachable: Boolean) {
         if (!started) return
         Log.i(LOG_ID, "peer ${if (reachable) "discovered" else "no longer discoverable"}")
+        AutoSwitchDiag.log("reachability", "reachable=$reachable peer=${MessageSender.getPeerState()}")
         if (reachable) {
             peerDeliverable = true
             peerUndiscoverableSince = 0L
@@ -743,6 +815,15 @@ object SensorOwnershipRuntime {
         val peerGone = peerGone(autoSwitch)
         val peerSilentAfterMs =
             if (autoSwitch) AUTO_SWITCH_PEER_SILENT_AFTER_MS else PEER_SILENT_AFTER_MS
+        if (autoSwitch) {
+            AutoSwitchDiag.log(
+                "reconcile tick",
+                "device=${if (Applic.isWearable) "watch" else "phone"} peerGone=$peerGone " +
+                    "lastPeerAgoMs=${if (lastPeerReportAtMs > 0L) now - lastPeerReportAtMs else -1L} " +
+                    "undiscoverableMs=${undiscoverableForMs()} deliverable=$peerDeliverable " +
+                    "bt=${runCatching { Natives.getusebluetooth() }.getOrDefault(false)} peer=${MessageSender.getPeerState()}",
+            )
+        }
         sensors().forEach { serial ->
             val id = key(serial)
             val peer = if (companionEnabled && !peerGone) confirmedPeerReportFor(serial, now) else null
@@ -759,14 +840,30 @@ object SensorOwnershipRuntime {
                 yieldUntilMs = yieldDeadline(id, intent, peer, now, peerGone),
             )
             val released = releaseState.isReleased(serial)
+            if (autoSwitch) {
+                AutoSwitchDiag.log(
+                    "reconcile sensor",
+                    "sensor=$serial holds=$holds released=$released peerOwns=${peer?.owns} " +
+                        "peerAgeMs=${peer?.let { now - it.receivedAtMs } ?: -1L} shouldRead=$shouldRead intent=$intent",
+                )
+            }
             when {
-                !shouldRead && !released -> release(serial)
-                shouldRead && released -> resume(serial)
+                !shouldRead && !released -> {
+                    AutoSwitchDiag.log("action release", "sensor=$serial")
+                    release(serial)
+                }
+                shouldRead && released -> {
+                    AutoSwitchDiag.log("action resume", "sensor=$serial")
+                    resume(serial)
+                }
                 // Should be reading it, never stood down from it, and has no
                 // connection. Reconnecting only ever happened on the way back
                 // from a release, so a device that was armed while the sensor
                 // was simply not its own sat here doing nothing at all.
-                shouldRead && autoSwitch && !holds -> nudge(serial)
+                shouldRead && autoSwitch && !holds -> {
+                    AutoSwitchDiag.log("action nudge", "sensor=$serial")
+                    nudge(serial)
+                }
             }
         }
     }

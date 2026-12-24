@@ -205,7 +205,21 @@ object WearToggleSync {
         // there, so both have to be written locally from the reply.
         apply(toggles.filter { it.scope == SCOPE_ALERT || it.scope == SCOPE_ALERT_DND || it.scope == SCOPE_PREF })
         UiRefreshBus.requestStatusRefresh()
+        val auto = toggles.firstOrNull { it.scope == SCOPE_PREF && it.id == AutoSensorSwitch.TOGGLE_ID }?.enabled
+        AutoSwitchDiag.log("toggle state applied", "count=${toggles.size} auto=$auto autoActive=${AutoSensorSwitch.isEnabled()}")
+        // Confirm only after applying; the phone repeats until this arrives.
+        runCatching {
+            MessageSender.getMessageSender()?.sendToggleAck(
+                AutoSwitchAck.toggles(stateHash(data)),
+            )
+            AutoSwitchDiag.log("toggle ack sent", "hash=${stateHash(data)}")
+        }.onFailure { Log.stack(LOG_ID, "sendToggleAck", it) }
+        AutoSwitchDiag.onPhoneContact("toggles")
     }
+
+    /** The hash the phone compares its current state against. */
+    @JvmStatic
+    fun stateHash(data: ByteArray?): Int = data?.contentHashCode() ?: 0
 
     /**
      * Watch: asks the phone to flip one switch. The local view updates only
@@ -234,6 +248,8 @@ object WearToggleSync {
      * broadcast that never landed hid it from all of them.
      */
     private val lastSentHashByNode = java.util.concurrent.ConcurrentHashMap<String, Int>()
+    /** Hashes the watch actually confirmed (ACK), per watch. */
+    private val confirmedHashByNode = java.util.concurrent.ConcurrentHashMap<String, Int>()
 
     /** Phone: applies a watch command, then reports the resulting state back. */
     @JvmStatic
@@ -262,9 +278,28 @@ object WearToggleSync {
             }
             sender.sendToggleState(target, payload)
             lastSentHashByNode[target] = payload.contentHashCode()
+            AutoSwitchDiag.log("toggle state sent", "node=$target hash=${payload.contentHashCode()} confirmed=${confirmedHashByNode[target]}")
         }.onFailure {
             lastSentHashByNode.remove(target)
             Log.stack(LOG_ID, "pushTo", it)
+        }
+    }
+
+    /** Phone: the watch confirmed it applied the state with [AutoSwitchAck.toggles]. */
+    @JvmStatic
+    fun onAck(nodeName: String?, data: ByteArray?) {
+        if (Applic.isWearable) return
+        val target = nodeName ?: return
+        val hash = AutoSwitchAck.parseToggles(data) ?: run {
+            AutoSwitchDiag.log("toggle ack ignored", "node=$target malformed=true")
+            return
+        }
+        val current = encode(currentState()).contentHashCode()
+        if (hash == current) {
+            confirmedHashByNode[target] = hash
+            AutoSwitchDiag.log("toggle ack", "node=$target hash=$hash")
+        } else {
+            AutoSwitchDiag.log("toggle ack stale", "node=$target ack=$hash current=$current")
         }
     }
 
@@ -275,9 +310,11 @@ object WearToggleSync {
         runCatching {
             val payload = encode(currentState())
             MessageSender.getMessageSender()?.sendToggleState(payload)
-            // Which watches it reached is unknown here; let each one's next
-            // ride-along confirm it rather than assume it arrived.
+            // Which watches it reached is unknown here; only the watch's ACK
+            // confirms a state, so drop earlier confirmations and repeat on the
+            // next handshake until it arrives.
             lastSentHashByNode.clear()
+            confirmedHashByNode.clear()
         }.onFailure { Log.stack(LOG_ID, "push", it) }
     }
 
@@ -289,12 +326,14 @@ object WearToggleSync {
         runCatching {
             val payload = encode(currentState())
             val hash = payload.contentHashCode()
-            if (lastSentHashByNode[target] == hash) return
+            // Repeat on every handshake until the watch confirmed this exact state.
+            if (confirmedHashByNode[target] == hash) return
             // Nothing went out without a sender, so nothing is remembered as sent.
             val sender = MessageSender.getMessageSender() ?: return
             if (!MessageSender.outgoingAllowed()) return
             sender.sendToggleState(target, payload)
             lastSentHashByNode[target] = hash
+            AutoSwitchDiag.log("toggle state resent", "node=$target hash=$hash confirmed=${confirmedHashByNode[target]}")
         }.onFailure {
             lastSentHashByNode.remove(target)
             Log.stack(LOG_ID, "pushIfChanged", it)

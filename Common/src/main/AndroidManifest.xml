@@ -122,6 +122,10 @@
                 android:resource="@xml/nfc_tech_filter" />
         </activity-alias>
         <receiver
+            android:name=".AutoSwitchAlarmReceiver"
+            android:enabled="true"
+            android:exported="false" />
+        <receiver
             android:name=".NumAlarm"
             android:enabled="true"
             android:exported="true">

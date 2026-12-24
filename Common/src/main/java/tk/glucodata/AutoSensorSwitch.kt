@@ -56,7 +56,9 @@ object AutoSensorSwitch {
                 ?.apply()
         }.onFailure { Log.stack(LOG_ID, "persist($enabled)", it) }
         Log.i(LOG_ID, "automatic sensor switching $enabled")
+        AutoSwitchDiag.log("switch set", "enabled=$enabled device=${if (Applic.isWearable) "watch" else "phone"}")
         applyRadioState(enabled)
+        AutoSwitchAlarm.sync(enabled)
         UiRefreshBus.requestStatusRefresh()
     }
 
@@ -68,8 +70,11 @@ object AutoSensorSwitch {
      */
     @JvmStatic
     fun restoreOnStart() {
-        if (!Applic.isWearable || !isEnabled()) return
+        if (!isEnabled()) return
+        AutoSwitchAlarm.sync(true)
+        if (!Applic.isWearable) return
         Log.i(LOG_ID, "re-arming automatic sensor switching after restart")
+        AutoSwitchDiag.log("switch restore", "bluetooth=${runCatching { Natives.getusebluetooth() }.getOrDefault(false)}")
         applyRadioState(true)
     }
 
@@ -91,6 +96,7 @@ object AutoSensorSwitch {
         if (!Applic.isWearable || !isEnabled()) return
         if (runCatching { Natives.getusebluetooth() }.getOrDefault(true)) return
         Log.i(LOG_ID, "re-arming watch Bluetooth for automatic switching ($reason)")
+        AutoSwitchDiag.log("watch radio re-arm", "reason=$reason")
         if (SensorBluetooth.blueone?.bluetoothStarted == true) {
             // Drivers still running: restoring the flag is all that is needed,
             // and a full start would kick every connection.
@@ -105,6 +111,7 @@ object AutoSensorSwitch {
 
     private const val PROVISION_PREFS = "wear_auto_switch_provisioned"
     private const val PROVISIONED_AT_SUFFIX = ".at"
+    private const val SENT_SUFFIX = ".sent"
 
     /**
      * How often the setup is sent again while this phone is the one reading the
@@ -117,7 +124,7 @@ object AutoSensorSwitch {
         Thread(runnable, "AutoSensorSwitchSetup").apply { isDaemon = true }
     }
 
-    /** Phone: the watch [nodeId] has been sent [sensorId]'s setup. */
+    /** Phone: the watch [nodeId] confirmed it holds [sensorId]'s setup. */
     @JvmStatic
     fun recordProvisioned(nodeId: String, sensorId: String?) {
         if (sensorId.isNullOrBlank()) return
@@ -127,6 +134,23 @@ object AutoSensorSwitch {
                 ?.putString(nodeId, sensorId)
                 ?.putLong(nodeId + PROVISIONED_AT_SUFFIX, System.currentTimeMillis())
                 ?.apply()
+        }
+    }
+
+    /**
+     * Phone: the watch acknowledged a sensor handoff. Only an acknowledgement
+     * marks the setup as provisioned; an accepted Data Layer send does not.
+     */
+    @JvmStatic
+    fun onHandoffAck(nodeId: String?, sensorId: String?) {
+        if (Applic.isWearable || nodeId.isNullOrBlank() || sensorId.isNullOrBlank()) return
+        val main = SensorIdentity.resolveMainSensor()
+        if (isEnabled() && main != null && SensorIdentity.matches(main, sensorId)) {
+            recordProvisioned(nodeId, main)
+            Log.i(LOG_ID, "watch $nodeId confirmed $main setup")
+            AutoSwitchDiag.log("handoff ack", "node=$nodeId sensor=$main")
+        } else {
+            AutoSwitchDiag.log("handoff ack ignored", "node=$nodeId ack=$sensorId main=$main enabled=${isEnabled()}")
         }
     }
 
@@ -169,15 +193,26 @@ object AutoSensorSwitch {
             refreshMs = PROVISION_REFRESH_MS,
             sameSensor = SensorIdentity::matches,
         )
-        if (!send || main == null) return
-        val sender = MessageSender.getMessageSender() ?: return
-        val refresh = prefs.getString(nodeId, null)?.let { SensorIdentity.matches(it, main) } == true
+        if (!send || main == null) {
+            if (isEnabled()) AutoSwitchDiag.log("handoff not due", "node=$nodeId main=$main canTravel=$canTravel sent=${prefs.getString(nodeId, null)} peerReads=${SensorOwnershipRuntime.peerReportsOwning(main)} phoneReads=${SensorOwnershipRuntime.readsLocally(main)}")
+            return
+        }
+        val sender = MessageSender.getMessageSender() ?: run {
+            AutoSwitchDiag.log("handoff skipped", "no sender node=$nodeId main=$main")
+            return
+        }
+        // A resend after an unconfirmed send is still the same setup the watch
+        // may already hold: mark it as refresh once anything went out for it,
+        // so a lost ACK does not trigger a fresh backlog request.
+        val refresh = prefs.getString(nodeId + SENT_SUFFIX, null)?.let { SensorIdentity.matches(it, main) } == true
         val payload = ManagedSensorHandoff.createOutgoingPayload(context, refresh)
         if (sender.sendSensorHandoff(nodeId, payload)) {
-            recordProvisioned(nodeId, main)
-            Log.i(LOG_ID, "sent $main setup to $nodeId for automatic switching")
+            prefs.edit().putString(nodeId + SENT_SUFFIX, main).apply()
+            Log.i(LOG_ID, "sent $main setup to $nodeId for automatic switching (awaiting confirmation)")
+            AutoSwitchDiag.log("handoff sent", "node=$nodeId sensor=$main refresh=$refresh waitingForAck=true")
         } else {
             Log.w(LOG_ID, "could not send $main setup to $nodeId; retrying at the next handshake")
+            AutoSwitchDiag.log("handoff send failed", "node=$nodeId sensor=$main")
         }
     }
 

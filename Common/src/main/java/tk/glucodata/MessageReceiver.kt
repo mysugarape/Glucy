@@ -136,6 +136,8 @@ class MessageReceiver: WearableListenerService() {
                 if (isWearable) WearSync2.onPhoneProtocol(messageEvent.sourceNodeId, data)
                 else if (WearProtocol.supportsHistoryRepair(data)) MessageSender.sendProtocol(messageEvent.sourceNodeId)
                 WearAlertSync.pushTo(messageEvent.sourceNodeId)
+                if (!isWearable) AutoSensorSwitch.provisionIfNeeded(messageEvent.sourceNodeId)
+                if (isWearable) AutoSwitchDiag.onPhoneContact("protocol")
                 }
             WearMessagePath.DATA   -> {
                 // Phone-to-phone mirroring only. On the watch this legacy
@@ -211,9 +213,31 @@ class MessageReceiver: WearableListenerService() {
                     // devices. The watch starts owning the sensor only once it
                     // actually connects.
                     val context = if (MainActivity.thisone == null) Applic.app else MainActivity.thisone
+                    val incomingId = ManagedSensorHandoff.incomingSensorId(data)
                     val ok = ManagedSensorHandoff.applyIncoming(context, data)
+                    val already = !ok && ManagedSensorHandoff.alreadyReadingIncoming(data)
                     Log.i(LOG_ID, "sensor handoff stored=$ok")
+                    AutoSwitchDiag.log("sensor handoff received", "stored=$ok alreadyReading=$already sensor=$incomingId")
+                    if (ok || already) {
+                        if (incomingId != null) {
+                            MessageSender.getMessageSender()?.sendSensorHandoffAck(
+                                AutoSwitchAck.sensor(incomingId),
+                            )
+                            AutoSwitchDiag.log("handoff ack sent", "sensor=$incomingId")
+                        }
+                    }
                 }
+            }
+            WearMessagePath.SENSOR_HANDOFF_ACK -> {
+                if (!isWearable) {
+                    AutoSensorSwitch.onHandoffAck(
+                        messageEvent.sourceNodeId,
+                        AutoSwitchAck.parseSensor(data),
+                    )
+                }
+            }
+            WearMessagePath.AUTOSWITCH_DIAG -> {
+                if (!isWearable) AutoSwitchDiag.onWatchReport(messageEvent.sourceNodeId, data)
             }
             WearMessagePath.SENSOR_CLAIM_STATUS -> {
                 if (!isWearable) {
@@ -297,6 +321,7 @@ class MessageReceiver: WearableListenerService() {
                  if (!isWearable) {
                      WearToggleSync.pushTo(messageEvent.sourceNodeId)
                      WearAlertConfigSync.pushTo(messageEvent.sourceNodeId)
+                     AutoSensorSwitch.provisionIfNeeded(messageEvent.sourceNodeId)
                  }
                 }
              WearMessagePath.TOGGLES_SET -> {
@@ -308,6 +333,9 @@ class MessageReceiver: WearableListenerService() {
              WearMessagePath.TOGGLES -> {
                  if (isWearable) WearToggleSync.onState(data)
                 }
+             WearMessagePath.TOGGLES_ACK -> {
+                 if (!isWearable) WearToggleSync.onAck(messageEvent.sourceNodeId, data)
+                }
              WearMessagePath.DISPLAY_PREFS_REQ -> {
                  // Pull, not push. Relying on the phone to push at the right
                  // moment meant a watch whose app opened outside that window
@@ -318,6 +346,7 @@ class MessageReceiver: WearableListenerService() {
                      GlucoseColorSync.pushTo(messageEvent.sourceNodeId)
                      WearToggleSync.pushTo(messageEvent.sourceNodeId)
                      WearAlertConfigSync.pushTo(messageEvent.sourceNodeId)
+                     AutoSensorSwitch.provisionIfNeeded(messageEvent.sourceNodeId)
                      MessageSender.sendProtocol(messageEvent.sourceNodeId)
                  }
                 }
@@ -402,6 +431,7 @@ class MessageReceiver: WearableListenerService() {
                      WearPrefsSync.pushTo(messageEvent.sourceNodeId)
                      WearToggleSync.pushTo(messageEvent.sourceNodeId)
                      WearAlertConfigSync.pushTo(messageEvent.sourceNodeId)
+                     AutoSensorSwitch.provisionIfNeeded(messageEvent.sourceNodeId)
                      val sender = tk.glucodata.MessageSender.getMessageSender()
                      if (sender == null) {
                          Log.d(LOG_ID, "3: messagesender==null")

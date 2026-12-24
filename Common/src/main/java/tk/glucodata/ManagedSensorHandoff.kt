@@ -82,6 +82,7 @@ object ManagedSensorHandoff {
             .put("version", VERSION)
             .put("takeover", true)
             .put("managedSensorId", currentManaged ?: JSONObject.NULL)
+            .put("mainSensorId", SensorIdentity.resolveMainSensor() ?: JSONObject.NULL)
             .put("refresh", refresh)
 
         val entries = JSONArray()
@@ -114,6 +115,35 @@ object ManagedSensorHandoff {
             Log.i(LOG_ID, "handoff payload: ${entries.length()} entries $perPrefs candidates=$candidates")
         }
         return root.toString().toByteArray(StandardCharsets.UTF_8)
+    }
+
+    /** The sensor this payload is for, used by the watch's acknowledgement. */
+    @JvmStatic
+    fun incomingSensorId(data: ByteArray?): String? = runCatching {
+        val root = payloadRoot(data) ?: return null
+        val ids = listOf(
+            root.optString("mainSensorId"),
+            root.optString("managedSensorId"),
+            DexcomWatchSetup.incomingSerial(root).orEmpty(),
+        )
+        ids.map { it.trim() }.firstOrNull { it.isNotEmpty() && it != "null" }
+    }.getOrNull()
+
+    /** True when the watch already reads every sensor this payload names. */
+    @JvmStatic
+    fun alreadyReadingIncoming(data: ByteArray?): Boolean = runCatching {
+        val root = payloadRoot(data) ?: return false
+        val managedSensor = root.optString("managedSensorId", "").trim()
+            .takeIf { it.isNotEmpty() && it != "null" }
+        val dexcomSerial = DexcomWatchSetup.incomingSerial(root)
+        handoffToApply(managedSensor, dexcomSerial) { SensorOwnershipRuntime.readsLocally(it) } == null
+    }.getOrDefault(false)
+
+    private fun payloadRoot(data: ByteArray?): JSONObject? {
+        if (data == null) return null
+        val root = JSONObject(String(data, StandardCharsets.UTF_8))
+        if (root.optInt("version", 0) != VERSION || !root.optBoolean("takeover", false)) return null
+        return root
     }
 
     @JvmStatic

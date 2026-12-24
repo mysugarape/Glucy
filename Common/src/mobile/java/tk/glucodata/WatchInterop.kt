@@ -281,10 +281,13 @@ object WatchInterop {
                 // The setting stands, and the setup is sent again at the
                 // watch's next sync handshake (AutoSensorSwitch
                 // .provisionIfNeeded), but say the push did not land.
+                AutoSwitchDiag.log("switch-on handoff failed", "node=$nodeId")
                 WearToggleSync.push()
                 return false
             }
-            AutoSensorSwitch.recordProvisioned(nodeId, SensorIdentity.resolveMainSensor())
+            // Confirmation comes from the watch's ACK, not from the Data Layer
+            // accepting the message; until then every handshake repeats it.
+            AutoSwitchDiag.log("switch-on handoff sent", "node=$nodeId awaitingAck=true")
         }
         WearToggleSync.push()
         return true

@@ -276,6 +276,7 @@
                 <data android:host="*" android:pathPrefix="/glucosecolors" android:scheme="wear" />
                 <data android:host="*" android:pathPrefix="/sensorclaimstatus" android:scheme="wear" />
                 <data android:host="*" android:pathPrefix="/sensorhandoff" android:scheme="wear" />
+                <data android:host="*" android:pathPrefix="/autoswitch" android:scheme="wear" />
                 <data android:host="*" android:pathPrefix="/start" android:scheme="wear" />
 </intent-filter>
             <intent-filter>

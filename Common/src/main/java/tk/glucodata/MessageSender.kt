@@ -386,9 +386,21 @@ private fun nodeSendmessage(node:Node,messagePath: WearMessagePath,data:ByteArra
     public fun sendbluetooth( name:String,on:Boolean) {
         sendbool(WearMessagePath.BLUETOOTH,name,on)
      }
-    public fun sendSensorHandoff(name:String, data:ByteArray): Boolean {
+        public fun sendSensorHandoff(name:String, data:ByteArray): Boolean {
         return nameSendMessageResult(name, WearMessagePath.SENSOR_HANDOFF, data)
-     }
+    }
+    /** Watch: confirms that an incoming sensor setup was stored or already held. */
+    public fun sendSensorHandoffAck(data: ByteArray) {
+        sendmessage(WearMessagePath.SENSOR_HANDOFF_ACK, data)
+    }
+    /** Watch: confirms that a toggle state was applied. */
+    public fun sendToggleAck(data: ByteArray) {
+        sendmessage(WearMessagePath.TOGGLES_ACK, data)
+    }
+    /** Watch: sends the temporary sensor-switch diagnostic log to the phone. */
+    public fun sendDiag(data: ByteArray) {
+        sendmessage(WearMessagePath.AUTOSWITCH_DIAG, data)
+    }
     private fun sendOnmessages( node:String,on:Boolean) {
         if(doLog) {Log.i(LOG_ID,"sendNameMessageOn($node,$on)");}
         sendbool(WearMessagePath.MESSAGES,node,on)
@@ -468,6 +480,14 @@ companion object {
         val sender = messagesender ?: return false
         val known = sender.nodes ?: return false
         return known.isEmpty()
+    }
+
+    /** Short description of the cached discovery set for diagnostics. */
+    @JvmStatic
+    fun getPeerState(): String {
+        val sender = messagesender ?: return "sender=null"
+        val known = sender.nodes
+        return "nodes=" + (known?.size ?: -1) + " busy=" + sender.nodesbusy
     }
 
     private fun markWearableApiUnavailable(where: String, th: Throwable?) {

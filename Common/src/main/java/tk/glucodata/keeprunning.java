@@ -24,6 +24,7 @@ package tk.glucodata;
 import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
+import android.os.Build;
 import android.os.IBinder;
 import android.os.PowerManager;
 
@@ -81,6 +82,14 @@ static PowerManager.WakeLock wakeLock =null;
        {if(doLog) {Log.i(LOG_ID,"onStartCommand flags="+flags+" startId="+startId+" started="+started);};};
        if(started&&theservice==this) {
                 logLifecycleState("onStartCommand-already-started",intent);
+                // startForegroundService() requires a startForeground() call even
+                // when the service object already exists; skipping it crashes on
+                // Android 8+ with "did not then call startForeground".
+                try {
+                    Notify.foregroundnot(this);
+                    } catch(Throwable e) {
+                    stack(LOG_ID,e);
+                    }
                 return Service.START_STICKY;//NODIG?
                 }
        if(started) {
@@ -107,6 +116,7 @@ static PowerManager.WakeLock wakeLock =null;
              }
              theservice=this;
              Notify.foregroundnot(this);
+             AutoSwitchDiag.log("foreground service started","device="+(Applic.isWearable?"watch":"phone")+" bluetooth="+Natives.getusebluetooth()+" backup="+Natives.activeBackupHostNr());
              return Service.START_STICKY;
             } 
         catch(Throwable e) {
@@ -147,14 +157,21 @@ static boolean start(Context context) {
        if(!started||theservice==null) {
           {if(doLog) {Log.i(LOG_ID,"start keeprunning");};};
           Intent i = new Intent(context, keeprunning.class);
-           context.startService(i);
-           if(theservice!=null)
-               Notify.foregroundnot(theservice);
-           return true;
+           if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+               // A background start of a plain service is rejected on Android 8+;
+               // the service promotes itself in onStartCommand via Notify.
+               context.startForegroundService(i);
+               } else {
+               context.startService(i);
+               }
+           AutoSwitchDiag.log("foreground service start requested","device="+(Applic.isWearable?"watch":"phone"));
           }
-         
+       if(theservice!=null)
+           Notify.foregroundnot(theservice);
+       return true;
       } catch (Throwable e) {
          stack(LOG_ID, e);
+         AutoSwitchDiag.log("foreground service start failed",e.getClass().getSimpleName()+": "+e.getMessage());
       }
    return false;
    }

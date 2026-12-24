@@ -93,6 +93,17 @@ fun SettingsScreen() {
                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
             )
         }
+        if (tk.glucodata.AutoSwitchDiag.ENABLED) {
+            // DIAGNOSE-TESTPHASE: temporary button, remove with AutoSwitchDiag.
+            item {
+                tk.glucodata.ui.CockpitButton(
+                    text = stringResource(R.string.auto_switch_diag_send),
+                    onClick = { tk.glucodata.AutoSwitchDiag.sendToPhone() },
+                    style = tk.glucodata.ui.CockpitButtonStyle.Secondary,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
+                )
+            }
+        }
         item {
             CockpitSectionLabel(stringResource(R.string.wear_settings_about))
         }
