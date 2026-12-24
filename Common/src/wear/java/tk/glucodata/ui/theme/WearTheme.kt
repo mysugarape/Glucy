@@ -84,21 +84,17 @@ private val WearColors = ColorScheme().copy(
     onTertiaryContainer = Color(0xFFFFE0B0),
     background = Cockpit.Background,
     onBackground = Cockpit.TextPrimary,
-    surface = Cockpit.Background,
     onSurface = Cockpit.TextPrimary,
-    surfaceVariant = Cockpit.Surface,
     onSurfaceVariant = Cockpit.TextSecondary,
     surfaceContainer = Cockpit.Surface,
     surfaceContainerLow = Color(0xFF101824),
     surfaceContainerHigh = Cockpit.SurfaceRaised,
-    surfaceContainerHighest = Cockpit.SurfaceHigh,
     outline = Cockpit.Outline,
     outlineVariant = Cockpit.SurfaceHigh,
     error = Cockpit.Alarm,
     onError = Color(0xFF2B0007),
     errorContainer = Color(0xFF5C1218),
     onErrorContainer = Color(0xFFFFDADB),
-    scrim = Color(0xFF000000),
 )
 
 private fun wearTypography(): Typography {
