@@ -1,15 +1,7 @@
 package tk.glucodata.ui.screens
 
+import androidx.wear.compose.foundation.lazy.items
 import android.text.format.DateFormat
-import androidx.compose.foundation.background
-import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -19,18 +11,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
-import androidx.wear.compose.foundation.lazy.items
 import androidx.wear.compose.material3.MaterialTheme
-import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
-import androidx.wear.compose.material3.TimeText
 import java.util.Date
 import tk.glucodata.Applic
 import tk.glucodata.CalibrationAccess
 import tk.glucodata.R
-import tk.glucodata.ui.WearNavigationRow
-import tk.glucodata.ui.WearSectionTitle
+import tk.glucodata.ui.CockpitCard
+import tk.glucodata.ui.CockpitListItem
+import tk.glucodata.ui.CockpitScreenList
+import tk.glucodata.ui.theme.Cockpit
 
 private data class WearCalibration(val sourceValue: Float, val userValue: Float, val timestamp: Long)
 
@@ -64,69 +54,72 @@ fun CalibrationScreen(
     val timeFormatter = remember(context) { DateFormat.getTimeFormat(context) }
     val canCalibrate = remember {
         findCalibratableDriver() != null ||
-            (tk.glucodata.MessageSender.isWearTransportAvailable() && tk.glucodata.MessageSender.getMessageSender() != null)
+            (tk.glucodata.MessageSender.isWearTransportAvailable() &&
+                tk.glucodata.MessageSender.getMessageSender() != null)
     }
 
-    ScreenScaffold(timeText = { TimeText() }) {
-        ScalingLazyColumn(contentPadding = PaddingValues(top = 32.dp, bottom = 28.dp, start = 20.dp, end = 20.dp)) {
-            item { WearSectionTitle(stringResource(R.string.calibration)) }
-            if (canCalibrate) {
-                item { WearNavigationRow(stringResource(R.string.calibrate_action), stringResource(R.string.glucose_value), onClick = onCalibrate) }
-            }
-            // CalibrationManager lives on the phone, so these relay a command
-            // and let the resulting calibration state sync back.
+    CockpitScreenList(title = stringResource(R.string.calibration)) {
+        if (canCalibrate) {
             item {
-                WearNavigationRow(
-                    stringResource(if (enabled) R.string.wear_calibration_on else R.string.wear_calibration_off),
-                    onClick = {
-                        tk.glucodata.WearCalibrationCommand.send(
-                            if (enabled) tk.glucodata.WearCalibrationCommand.DISABLE
-                            else tk.glucodata.WearCalibrationCommand.ENABLE,
-                        )
-                        revision++
-                    },
+                CockpitListItem(
+                    title = stringResource(R.string.calibrate_action),
+                    subtitle = stringResource(R.string.glucose_value),
+                    onClick = onCalibrate,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
                 )
             }
-            if (entries.isNotEmpty()) {
-                item {
-                    WearNavigationRow(
-                        stringResource(R.string.wear_calibration_clear),
-                        onClick = {
-                            tk.glucodata.WearCalibrationCommand.send(tk.glucodata.WearCalibrationCommand.CLEAR)
-                            revision++
-                        },
+        }
+        // CalibrationManager lives on the phone, so these relay a command
+        // and let the resulting calibration state sync back.
+        item {
+            CockpitListItem(
+                title = stringResource(if (enabled) R.string.wear_calibration_on else R.string.wear_calibration_off),
+                showChevron = false,
+                onClick = {
+                    tk.glucodata.WearCalibrationCommand.send(
+                        if (enabled) tk.glucodata.WearCalibrationCommand.DISABLE
+                        else tk.glucodata.WearCalibrationCommand.ENABLE,
                     )
-                }
+                    revision++
+                },
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
+            )
+        }
+        if (entries.isNotEmpty()) {
+            item {
+                CockpitListItem(
+                    title = stringResource(R.string.wear_calibration_clear),
+                    showChevron = false,
+                    onClick = {
+                        tk.glucodata.WearCalibrationCommand.send(tk.glucodata.WearCalibrationCommand.CLEAR)
+                        revision++
+                    },
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
+                )
             }
-            if (entries.isEmpty()) {
-                item { Text(stringResource(R.string.nodata), color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            }
-            items(entries, key = { it.timestamp }) { entry ->
-                Row(
-                    Modifier.fillMaxWidth()
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(MaterialTheme.colorScheme.surfaceContainer)
-                        .then(
-                            onEditCalibration?.let { edit ->
-                                Modifier.clickable {
-                                    edit(entry.timestamp, entry.userValue, entry.sourceValue)
-                                }
-                            } ?: Modifier,
-                        )
-                        .padding(horizontal = 13.dp, vertical = 10.dp),
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(timeFormatter.format(Date(entry.timestamp)), style = MaterialTheme.typography.labelLarge)
-                        Text(formatter.format(Date(entry.timestamp)), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
+        }
+        if (entries.isEmpty()) {
+            item {
+                CockpitCard(modifier = Modifier.padding(horizontal = 10.dp)) {
                     Text(
-                        "${formatWearGlucose(entry.sourceValue / conversion, isMmol)} \u2192 " +
-                            formatWearGlucose(entry.userValue / conversion, isMmol),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.primary,
+                        text = stringResource(R.string.nodata),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Cockpit.TextSecondary,
                     )
                 }
             }
+        }
+        items(entries, key = { it.timestamp }) { entry ->
+            val edit = onEditCalibration
+            CockpitListItem(
+                title = timeFormatter.format(Date(entry.timestamp)),
+                subtitle = formatter.format(Date(entry.timestamp)),
+                trailingText = formatWearGlucose(entry.sourceValue / conversion, isMmol) + " → " +
+                    formatWearGlucose(entry.userValue / conversion, isMmol),
+                showChevron = edit != null,
+                onClick = { edit?.invoke(entry.timestamp, entry.userValue, entry.sourceValue) },
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
+            )
         }
     }
 }

@@ -1,9 +1,7 @@
 package tk.glucodata.ui.screens
 
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.wear.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -13,19 +11,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
-import androidx.wear.compose.foundation.lazy.items
 import androidx.wear.compose.material3.MaterialTheme
-import androidx.wear.compose.material3.ScreenScaffold
-import androidx.wear.compose.material3.SwitchButton
 import androidx.wear.compose.material3.Text
-import androidx.wear.compose.material3.TimeText
 import kotlinx.coroutines.launch
 import tk.glucodata.ExchangeToggles
 import tk.glucodata.R
 import tk.glucodata.UiRefreshBus
 import tk.glucodata.WearToggleSync
-import tk.glucodata.ui.WearSectionTitle
+import tk.glucodata.ui.CockpitScreenList
+import tk.glucodata.ui.CockpitSwitchRow
+import tk.glucodata.ui.theme.Cockpit
 
 /**
  * On/off for the exchange outputs that are a plain switch.
@@ -48,36 +43,30 @@ fun ExchangeScreen() {
         launch { UiRefreshBus.revision.collect { revision++ } }
     }
 
-    ScreenScaffold(timeText = { TimeText() }) {
-        ScalingLazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 22.dp, vertical = 28.dp),
-        ) {
-            item { WearSectionTitle(stringResource(R.string.wear_exchange_title)) }
-            items(ExchangeToggles.all) { toggle ->
-                val known = remember(revision, toggle.id) {
-                    WearToggleSync.knownEnabled(WearToggleSync.SCOPE_EXCHANGE, toggle.id)
-                }
-                SwitchButton(
-                    checked = known == true,
-                    // Until the phone has answered there is nothing truthful to
-                    // show, so the switch stays inert rather than guessing.
-                    enabled = known != null,
-                    onCheckedChange = { on ->
-                        WearToggleSync.request(WearToggleSync.SCOPE_EXCHANGE, toggle.id, on)
-                    },
-                    label = { Text(stringResource(toggle.labelResId)) },
-                    modifier = Modifier.fillMaxWidth(),
-                )
+    CockpitScreenList(title = stringResource(R.string.wear_exchange_title)) {
+        items(ExchangeToggles.all) { toggle ->
+            val known = remember(revision, toggle.id) {
+                WearToggleSync.knownEnabled(WearToggleSync.SCOPE_EXCHANGE, toggle.id)
             }
-            item {
-                Text(
-                    text = stringResource(R.string.wear_exchange_phone_only),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 8.dp, start = 4.dp, end = 4.dp),
-                )
-            }
+            CockpitSwitchRow(
+                checked = known == true,
+                // Until the phone has answered there is nothing truthful to
+                // show, so the switch stays inert rather than guessing.
+                enabled = known != null,
+                onCheckedChange = { on ->
+                    WearToggleSync.request(WearToggleSync.SCOPE_EXCHANGE, toggle.id, on)
+                },
+                label = stringResource(toggle.labelResId),
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 1.dp),
+            )
+        }
+        item {
+            Text(
+                text = stringResource(R.string.wear_exchange_phone_only),
+                style = MaterialTheme.typography.bodySmall,
+                color = Cockpit.TextMuted,
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+            )
         }
     }
 }

@@ -1,26 +1,14 @@
 package tk.glucodata.ui.screens
 
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.wear.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
-import androidx.wear.compose.foundation.lazy.items
-import androidx.wear.compose.material3.Button
-import androidx.wear.compose.material3.FilledTonalButton
-import androidx.wear.compose.material3.MaterialTheme
-import androidx.wear.compose.material3.ScreenScaffold
-import androidx.wear.compose.material3.SwitchButton
-import androidx.wear.compose.material3.Text
-import androidx.wear.compose.material3.TimeText
 import kotlin.math.roundToInt
 import tk.glucodata.Applic
 import tk.glucodata.Notify
@@ -30,8 +18,12 @@ import tk.glucodata.alerts.AlertType
 import tk.glucodata.UiRefreshBus
 import tk.glucodata.WearToggleSync
 import tk.glucodata.alerts.SnoozeManager
-import tk.glucodata.ui.WearNavigationRow
-import tk.glucodata.ui.WearSectionTitle
+import tk.glucodata.ui.CockpitButton
+import tk.glucodata.ui.CockpitButtonStyle
+import tk.glucodata.ui.CockpitListItem
+import tk.glucodata.ui.CockpitScreenList
+import tk.glucodata.ui.CockpitSwitchRow
+import tk.glucodata.ui.theme.Cockpit
 
 /**
  * Alert enable/disable, thresholds and snooze cancel. Threshold *editing* stays
@@ -55,62 +47,50 @@ fun AlertsScreen(
         UiRefreshBus.revision.collect { revision++ }
     }
 
-    ScreenScaffold(timeText = { TimeText() }) {
-        ScalingLazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 22.dp),
-        ) {
-            item {
-                WearSectionTitle(stringResource(R.string.alarms))
+    CockpitScreenList(title = stringResource(R.string.alarms)) {
+        items(AlertType.settingsEntries) { type ->
+            val config = remember(type, revision) {
+                runCatching { AlertRepository.loadConfig(type) }.getOrNull()
+            } ?: return@items
+            val snoozed = remember(type, revision) {
+                runCatching { SnoozeManager.isSnoozed(type) }.getOrDefault(false)
             }
-            items(AlertType.settingsEntries) { type ->
-                val config = remember(type, revision) {
-                    runCatching { AlertRepository.loadConfig(type) }.getOrNull()
-                } ?: return@items
-                val snoozed = remember(type, revision) {
-                    runCatching { SnoozeManager.isSnoozed(type) }.getOrDefault(false)
-                }
-                // The phone's reply is the truth; until it has one, show what
-                // this device holds so the list is never blank.
-                val known = remember(type, revision) {
-                    WearToggleSync.knownEnabled(WearToggleSync.SCOPE_ALERT, type.id.toString())
-                }
-                SwitchButton(
-                    checked = known ?: config.enabled,
-                    onCheckedChange = { on ->
-                        WearToggleSync.request(WearToggleSync.SCOPE_ALERT, type.id.toString(), on)
-                    },
-                    label = { Text(stringResource(type.nameResId)) },
-                    secondaryLabel = config.threshold?.let { threshold ->
-                        {
-                            Text(
-                                if (isMmol) {
-                                    String.format(java.util.Locale.US, "%.1f", threshold)
-                                } else {
-                                    threshold.roundToInt().toString()
-                                }
-                            )
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                if (snoozed) {
-                    Button(
-                        onClick = {
-                            runCatching { SnoozeManager.clearSnooze(type) }
-                            revision++
-                        },
-                        label = { Text(stringResource(R.string.cancel)) },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
+            // The phone's reply is the truth; until it has one, show what
+            // this device holds so the list is never blank.
+            val known = remember(type, revision) {
+                WearToggleSync.knownEnabled(WearToggleSync.SCOPE_ALERT, type.id.toString())
             }
-            item {
-                WearNavigationRow(
-                    title = stringResource(R.string.test_alert),
-                    onClick = onOpenTestAlerts,
+            val threshold = config.threshold?.let { value ->
+                if (isMmol) String.format(java.util.Locale.US, "%.1f", value)
+                else value.roundToInt().toString()
+            }
+            CockpitSwitchRow(
+                checked = known ?: config.enabled,
+                onCheckedChange = { on ->
+                    WearToggleSync.request(WearToggleSync.SCOPE_ALERT, type.id.toString(), on)
+                },
+                label = stringResource(type.nameResId),
+                secondaryLabel = threshold,
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 1.dp),
+            )
+            if (snoozed) {
+                CockpitButton(
+                    text = stringResource(R.string.cancel),
+                    onClick = {
+                        runCatching { SnoozeManager.clearSnooze(type) }
+                        revision++
+                    },
+                    style = CockpitButtonStyle.Secondary,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
                 )
             }
+        }
+        item {
+            CockpitListItem(
+                title = stringResource(R.string.test_alert),
+                onClick = onOpenTestAlerts,
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
+            )
         }
     }
 }
@@ -122,23 +102,16 @@ fun AlertsScreen(
  */
 @Composable
 fun AlertTestScreen() {
-    ScreenScaffold(timeText = { TimeText() }) {
-        ScalingLazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 22.dp),
-        ) {
-            item {
-                WearSectionTitle(stringResource(R.string.test_alert))
-            }
-            items(AlertType.settingsEntries) { type ->
-                FilledTonalButton(
-                    onClick = {
-                        runCatching { Notify.testTrigger(type.id) }
-                    },
-                    label = { Text(stringResource(type.nameResId)) },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
+    CockpitScreenList(title = stringResource(R.string.test_alert)) {
+        items(AlertType.settingsEntries) { type ->
+            CockpitButton(
+                text = stringResource(type.nameResId),
+                onClick = {
+                    runCatching { Notify.testTrigger(type.id) }
+                },
+                style = CockpitButtonStyle.Secondary,
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
+            )
         }
     }
 }

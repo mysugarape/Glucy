@@ -74,6 +74,7 @@ import tk.glucodata.ui.WearGlucoseStore
 import tk.glucodata.ui.CockpitButton
 import tk.glucodata.ui.CockpitListItem
 import tk.glucodata.ui.symbols.Symbols
+import tk.glucodata.ui.theme.Cockpit
 import tk.glucodata.ui.components.TrendArrowCanvas
 
 private const val TICK_MS = 30_000L
@@ -395,18 +396,18 @@ private fun SensorCard(
         tk.glucodata.SensorDisplayName.resolve(id)
     }
     val progressColor = when {
-        (sensor.lifecycleProgress ?: 0f) >= 0.95f -> MaterialTheme.colorScheme.error
-        (sensor.lifecycleProgress ?: 0f) >= 0.80f -> MaterialTheme.colorScheme.tertiary
-        else -> Color(0xFF66BB6A)
+        (sensor.lifecycleProgress ?: 0f) >= 0.95f -> Cockpit.Alarm
+        (sensor.lifecycleProgress ?: 0f) >= 0.80f -> Cockpit.High
+        else -> Cockpit.InRange
     }
-    val edgeTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
+    val edgeTrackColor = Cockpit.SurfaceHigh
     val signalText = sensor.rssi?.let { "$it dBm" }
         ?: compactReadingAge(sensor.lastReadingMs, now)
     Row(
         modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(22.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .background(Cockpit.Surface)
             .drawBehind {
                 val edgeWidth = 5.dp.toPx()
                 drawRect(edgeTrackColor, size = Size(edgeWidth, size.height))
@@ -463,10 +464,10 @@ private fun ReadingRow(
     Row(
         modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .clip(RoundedCornerShape(22.dp))
+            .background(Cockpit.Surface)
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = 14.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
@@ -484,14 +485,14 @@ private fun ReadingRow(
                             .padding(start = 4.dp)
                             .size(20.dp)
                             .clip(androidx.compose.foundation.shape.CircleShape)
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                            .background(Cockpit.SurfaceHigh)
                             .clickable(onClick = onAddJournal),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
                             "+",
                             style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = Cockpit.Primary,
                         )
                     }
                 }

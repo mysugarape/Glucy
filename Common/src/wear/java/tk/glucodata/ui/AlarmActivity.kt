@@ -1,5 +1,6 @@
 package tk.glucodata.ui
 
+import androidx.compose.foundation.layout.offset
 import android.app.KeyguardManager
 import android.content.Context
 import android.content.Intent
@@ -9,6 +10,7 @@ import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -20,10 +22,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.IntOffset
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -46,6 +55,8 @@ import tk.glucodata.ui.screens.glucoseColor
 import tk.glucodata.ui.screens.trendArrow
 import tk.glucodata.ui.theme.WearJugglucoTheme
 import tk.glucodata.ui.symbols.Symbols
+import tk.glucodata.ui.theme.Cockpit
+import tk.glucodata.ui.theme.PlexDataCondensed
 
 class AlarmActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -235,13 +246,27 @@ private fun AlarmContent(
     onSnooze: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    val glucoseColor = model.glucoseColor ?: MaterialTheme.colorScheme.primary
+    val glucoseColor = model.glucoseColor ?: Cockpit.Primary
     val displayTrend = remember(model.trend) { model.trend.takeIf { it.isNotBlank() } }
+    var dragX by remember { mutableFloatStateOf(0f) }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(Cockpit.Background)
+            .pointerInput(model.alertLabel) {
+                // Swipe the alarm away to dismiss it; the buttons stay as the
+                // accessible alternative (and Snooze has no swipe equivalent).
+                detectHorizontalDragGestures(
+                    onDragEnd = {
+                        if (abs(dragX) > 120f) onDismiss() else dragX = 0f
+                    },
+                    onDragCancel = { dragX = 0f },
+                ) { _, amount ->
+                    dragX += amount
+                }
+            }
+            .offset { IntOffset(dragX.roundToInt(), 0) }
             .padding(horizontal = 22.dp, vertical = 28.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
@@ -249,13 +274,12 @@ private fun AlarmContent(
         Text(
             text = model.alertLabel,
             style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.error,
+            color = Cockpit.Alarm,
             textAlign = TextAlign.Center,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(bottom = 8.dp),
+                .padding(bottom = 4.dp),
         )
-
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
@@ -263,10 +287,10 @@ private fun AlarmContent(
         ) {
             Text(
                 text = model.primaryGlucose,
-                style = MaterialTheme.typography.displayLarge.copy(
-                    fontSize = 50.sp,
-                    fontWeight = FontWeight.SemiBold
-                ),
+                fontFamily = PlexDataCondensed,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 50.sp,
+                lineHeight = 54.sp,
                 color = glucoseColor,
                 textAlign = TextAlign.Center,
                 maxLines = 1,
@@ -275,76 +299,45 @@ private fun AlarmContent(
                 Text(
                     text = displayTrend,
                     style = MaterialTheme.typography.displaySmall,
-                    color = MaterialTheme.colorScheme.onBackground,
+                    color = Cockpit.TextPrimary,
                     modifier = Modifier.padding(start = 4.dp),
                     maxLines = 1,
                 )
             }
         }
-
         model.secondaryGlucose?.let {
             Text(
                 text = it,
                 style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = Cockpit.TextSecondary,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.padding(top = 2.dp, bottom = 14.dp),
+                modifier = Modifier.padding(top = 2.dp, bottom = 12.dp),
             )
         }
-
+        Text(
+            text = stringResource(R.string.wear_alarm_swipe_hint),
+            style = MaterialTheme.typography.labelSmall,
+            color = Cockpit.TextMuted,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(bottom = 8.dp),
+        )
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Button(
+            CockpitButton(
+                text = stringResource(R.string.snooze),
                 onClick = onSnooze,
-                contentPadding = PaddingValues(horizontal = 4.dp),
-                label = {
-                    AlarmActionLabel(
-                        icon = Symbols.SnoozeFilled,
-                        text = stringResource(R.string.snooze),
-                    )
-                },
-                modifier = Modifier
-                    .weight(1f)
-                    .height(52.dp)
-                    .sizeIn(minHeight = 52.dp),
+                leadingIcon = Symbols.SnoozeFilled,
+                modifier = Modifier.weight(1f),
             )
-            Button(
+            CockpitButton(
+                text = stringResource(R.string.notification_dismiss_action_dismiss),
                 onClick = onDismiss,
-                contentPadding = PaddingValues(horizontal = 4.dp),
-                label = {
-                    AlarmActionLabel(
-                        icon = Symbols.CloseFilled,
-                        text = stringResource(R.string.notification_dismiss_action_dismiss),
-                    )
-                },
-                modifier = Modifier
-                    .weight(1f)
-                    .height(52.dp)
-                    .sizeIn(minHeight = 52.dp),
+                style = CockpitButtonStyle.Secondary,
+                leadingIcon = Symbols.CloseFilled,
+                modifier = Modifier.weight(1f),
             )
         }
-    }
-}
-
-@Composable
-private fun AlarmActionLabel(
-    icon: ImageVector,
-    text: String
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(icon, contentDescription = null, modifier = Modifier.size(19.dp))
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp),
-            modifier = Modifier.padding(start = 3.dp),
-            maxLines = 1,
-            softWrap = false,
-        )
     }
 }

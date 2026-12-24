@@ -6,15 +6,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.runtime.Composable
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -22,9 +23,10 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.rotary.onRotaryScrollEvent
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.wear.compose.material3.Button
+import androidx.compose.ui.unit.sp
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
@@ -34,11 +36,14 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import androidx.compose.runtime.rememberCoroutineScope
 import tk.glucodata.Applic
 import tk.glucodata.MessageSender
 import tk.glucodata.R
 import tk.glucodata.drivers.ManagedCalibration
+import tk.glucodata.ui.CockpitButton
+import tk.glucodata.ui.CockpitButtonStyle
+import tk.glucodata.ui.theme.Cockpit
+import tk.glucodata.ui.theme.PlexDataCondensed
 
 // Single conversion point, same constant as CurrentDisplaySource.
 private const val MGDL_PER_MMOLL = 18.0182f
@@ -110,7 +115,7 @@ fun CalibrationEntryScreen(
                 // No locally connected calibratable sensor and no phone link.
                 tk.glucodata.ui.WearSectionTitle(
                     text = stringResource(R.string.no_sensor_title),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = Cockpit.TextSecondary,
                 )
                 return@Column
             }
@@ -134,40 +139,48 @@ fun CalibrationEntryScreen(
                     else stringResource(R.string.calibrate_action),
                 style = if (changed && sensorDisplay != null) MaterialTheme.typography.titleLarge
                     else MaterialTheme.typography.titleMedium,
-                color = if (changed && sensorDisplay != null) MaterialTheme.colorScheme.onSurfaceVariant
-                    else MaterialTheme.colorScheme.onSurface,
+                color = if (changed && sensorDisplay != null) Cockpit.TextSecondary
+                    else Cockpit.TextPrimary,
                 backEnabled = !sending,
             )
             if (changed && sensorDisplay != null) {
                 Text(
                     text = "\u2193",
                     style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = Cockpit.TextSecondary,
                 )
             }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.padding(vertical = 8.dp),
             ) {
-                Button(
+                CockpitButton(
+                    text = "−",
                     onClick = { value = (value - step).coerceIn(min, max) },
-                    label = { Text("−") },
-                    modifier = Modifier.size(40.dp),
+                    style = CockpitButtonStyle.Secondary,
+                    modifier = Modifier.width(56.dp),
                 )
                 Text(
                     text = format(value),
-                    style = MaterialTheme.typography.displaySmall,
-                    color = MaterialTheme.colorScheme.primary,
+                    fontFamily = PlexDataCondensed,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 38.sp,
+                    lineHeight = 42.sp,
+                    color = Cockpit.Primary,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
                 )
-                Button(
+                CockpitButton(
+                    text = "+",
                     onClick = { value = (value + step).coerceIn(min, max) },
-                    label = { Text("+") },
-                    modifier = Modifier.size(40.dp),
+                    style = CockpitButtonStyle.Secondary,
+                    modifier = Modifier.width(56.dp),
                 )
             }
-            Button(
+            CockpitButton(
                 enabled = !sending,
+                text = stringResource(if (editing) R.string.save else R.string.calibrate_action),
                 onClick = {
                     sending = true
                     resultOk = null
@@ -203,11 +216,11 @@ fun CalibrationEntryScreen(
                         if (ok) onDone()
                     }
                 },
-                label = { Text(stringResource(if (editing) R.string.save else R.string.calibrate_action)) },
             )
             if (editing) {
-                Button(
+                CockpitButton(
                     enabled = !sending,
+                    text = stringResource(R.string.wear_calibration_delete),
                     onClick = {
                         sending = true
                         scope.launch {
@@ -222,7 +235,7 @@ fun CalibrationEntryScreen(
                             if (ok) onDone()
                         }
                     },
-                    label = { Text(stringResource(R.string.wear_calibration_delete)) },
+                    style = CockpitButtonStyle.Secondary,
                     modifier = Modifier.padding(top = 6.dp),
                 )
             }
@@ -230,7 +243,7 @@ fun CalibrationEntryScreen(
                 Text(
                     text = if (ok) stringResource(R.string.calibrated) else stringResource(R.string.error),
                     style = MaterialTheme.typography.labelMedium,
-                    color = if (ok) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                    color = if (ok) Cockpit.InRange else Cockpit.Alarm,
                 )
             }
         }

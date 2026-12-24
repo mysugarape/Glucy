@@ -1,5 +1,7 @@
 package tk.glucodata.ui.screens
 
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -10,13 +12,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.wear.compose.material3.MaterialTheme
-import androidx.wear.compose.material3.SwitchButton
 import androidx.wear.compose.material3.Text
 import tk.glucodata.BuildConfig
 import tk.glucodata.R
 import tk.glucodata.ui.CockpitCard
 import tk.glucodata.ui.CockpitScreenList
 import tk.glucodata.ui.CockpitSectionLabel
+import tk.glucodata.ui.CockpitSwitchRow
 import tk.glucodata.ui.theme.Cockpit
 
 /**
@@ -42,7 +44,7 @@ fun SettingsScreen() {
         // the band overrides and the "colour values by range" switch all
         // arrive from the phone, so the two surfaces cannot disagree.
         item {
-            SwitchButton(
+            CockpitSwitchRow(
                 checked = tk.glucodata.WearToggleSync
                     .knownEnabled(tk.glucodata.WearToggleSync.SCOPE_PREF, "prediction")
                     ?: tk.glucodata.ui.WearPrediction.isEnabled(),
@@ -50,25 +52,25 @@ fun SettingsScreen() {
                     tk.glucodata.WearToggleSync
                         .request(tk.glucodata.WearToggleSync.SCOPE_PREF, "prediction", on)
                 },
-                label = { Text(stringResource(R.string.wear_prediction_title)) },
-                modifier = Modifier.fillMaxWidth(),
+                label = stringResource(R.string.wear_prediction_title),
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 1.dp),
             )
         }
         item {
-            SwitchButton(
+            CockpitSwitchRow(
                 checked = deltaState.wearEnabled,
                 onCheckedChange = { on -> deltaSettings.setWearEnabled(on) },
-                label = { Text(stringResource(R.string.display_show_delta_title)) },
-                modifier = Modifier.fillMaxWidth(),
+                label = stringResource(R.string.display_show_delta_title),
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 1.dp),
             )
         }
         if (journal.enabled) {
             item {
-                SwitchButton(
+                CockpitSwitchRow(
                     checked = showJournal,
                     onCheckedChange = journalSettings::setVisible,
-                    label = { Text(stringResource(R.string.wear_journal_on_chart)) },
-                    modifier = Modifier.fillMaxWidth(),
+                    label = stringResource(R.string.wear_journal_on_chart),
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 1.dp),
                 )
             }
         }

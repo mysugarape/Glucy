@@ -1,21 +1,18 @@
 package tk.glucodata.ui.screens
 
+import androidx.wear.compose.foundation.lazy.items
 import android.text.format.DateFormat
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.runtime.Composable
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -26,17 +23,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.rotary.onRotaryScrollEvent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
-import androidx.wear.compose.foundation.lazy.items
-import androidx.wear.compose.material3.Button
+import androidx.compose.ui.unit.sp
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
@@ -51,6 +45,15 @@ import kotlinx.coroutines.withContext
 import tk.glucodata.R
 import tk.glucodata.WearJournalSync
 import tk.glucodata.data.journal.WearJournalIobDisplay
+import tk.glucodata.ui.CockpitButton
+import tk.glucodata.ui.CockpitButtonStyle
+import tk.glucodata.ui.CockpitCard
+import tk.glucodata.ui.CockpitDetailRow
+import tk.glucodata.ui.CockpitDialog
+import tk.glucodata.ui.CockpitListItem
+import tk.glucodata.ui.CockpitScreenList
+import tk.glucodata.ui.theme.Cockpit
+import tk.glucodata.ui.theme.PlexDataCondensed
 
 /** Active insulin and carbs decay with time; once a minute is enough for a one-decimal figure. */
 private const val ACTIVITY_REFRESH_MS = 60_000L
@@ -90,67 +93,57 @@ fun JournalScreen(
         WearJournalIobDisplay.activeOnly(journal, System.currentTimeMillis(), locale)
     }
 
-    ScreenScaffold(timeText = { TimeText() }) {
-        ScalingLazyColumn(
-            contentPadding = PaddingValues(top = 30.dp, bottom = 30.dp),
-            modifier = Modifier.fillMaxSize(),
-        ) {
+    CockpitScreenList(title = stringResource(R.string.journal_title)) {
+        if (!journal.enabled) {
             item {
-                tk.glucodata.ui.WearSectionTitle(stringResource(R.string.journal_title))
-            }
-            if (!journal.enabled) {
-                item {
+                CockpitCard {
                     Text(
                         text = stringResource(R.string.wear_journal_disabled),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(horizontal = 14.dp),
-                    )
-                }
-                return@ScalingLazyColumn
-            }
-            item {
-                JournalTypeButtons(onAddInsulin, onAddCarbs)
-            }
-            if (!activity.isEmpty) {
-                item { JournalActivityBlock(activity) }
-            }
-            if (journal.entries.isEmpty()) {
-                item {
-                    Text(
-                        text = stringResource(R.string.nodata),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = Cockpit.TextSecondary,
                     )
                 }
             }
-            items(journal.entries) { entry ->
-                JournalEntryRow(
-                    entry = entry,
-                    time = timeFormat.format(Date(entry.timestampMs)),
-                    onDelete = { WearJournalSync.sendDelete(entry.id, entry.timestampMs) },
+            return@CockpitScreenList
+        }
+        item {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp),
+            ) {
+                CockpitButton(
+                    text = stringResource(R.string.wear_journal_insulin),
+                    onClick = onAddInsulin,
+                    modifier = Modifier.weight(1f),
+                )
+                CockpitButton(
+                    text = stringResource(R.string.wear_journal_carbs),
+                    onClick = onAddCarbs,
+                    style = CockpitButtonStyle.Secondary,
+                    modifier = Modifier.weight(1f),
                 )
             }
         }
-    }
-}
-
-/** Shared journal entry actions; the dashboard opens only this chooser, not the full journal. */
-@Composable
-private fun JournalTypeButtons(onAddInsulin: () -> Unit, onAddCarbs: () -> Unit) {
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.padding(bottom = 8.dp),
-    ) {
-        Button(
-            onClick = onAddInsulin,
-            label = { Text(stringResource(R.string.wear_journal_insulin)) },
-        )
-        Button(
-            onClick = onAddCarbs,
-            label = { Text(stringResource(R.string.wear_journal_carbs)) },
-        )
+        if (!activity.isEmpty) {
+            item { JournalActivityBlock(activity) }
+        }
+        if (journal.entries.isEmpty()) {
+            item {
+                Text(
+                    text = stringResource(R.string.nodata),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Cockpit.TextMuted,
+                    modifier = Modifier.padding(horizontal = 14.dp),
+                )
+            }
+        }
+        items(journal.entries) { entry ->
+            JournalEntryRow(
+                entry = entry,
+                time = timeFormat.format(Date(entry.timestampMs)),
+                onDelete = { WearJournalSync.sendDelete(entry.id, entry.timestampMs) },
+            )
+        }
     }
 }
 
@@ -160,32 +153,27 @@ private fun JournalTypeButtons(onAddInsulin: () -> Unit, onAddCarbs: () -> Unit)
  */
 @Composable
 private fun JournalActivityBlock(activity: WearJournalIobDisplay) {
-    val insulinLine = listOfNotNull(
+    CockpitCard(modifier = Modifier.padding(horizontal = 10.dp)) {
         activity.iob?.let {
-            stringResource(R.string.wear_journal_iob, stringResource(R.string.unit_insulin_value, it))
-        },
-        activity.eiob?.let {
-            stringResource(R.string.journal_metric_eiob, it)
-        },
-    ).joinToString(" · ")
-    val cobLine = activity.cob?.let {
-        stringResource(R.string.wear_journal_cob, stringResource(R.string.unit_carbs_value, it))
-    }
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.padding(bottom = 8.dp),
-    ) {
-        Text(
-            text = stringResource(R.string.wear_journal_derived_title),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
-        if (insulinLine.isNotEmpty()) {
-            Text(text = insulinLine, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
+            CockpitDetailRow(
+                label = stringResource(R.string.wear_complication_iob_short),
+                value = stringResource(R.string.unit_insulin_value, it),
+                valueColor = Cockpit.Primary,
+            )
         }
-        cobLine?.let {
-            Text(text = it, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
+        activity.eiob?.let {
+            CockpitDetailRow(
+                label = stringResource(R.string.wear_complication_eiob_short),
+                value = stringResource(R.string.unit_insulin_value, it),
+                valueColor = Cockpit.Primary,
+            )
+        }
+        activity.cob?.let {
+            CockpitDetailRow(
+                label = stringResource(R.string.wear_complication_cob_short),
+                value = stringResource(R.string.unit_carbs_value, it),
+                valueColor = Cockpit.Carbs,
+            )
         }
     }
 }
@@ -197,42 +185,29 @@ private fun JournalEntryRow(
     onDelete: () -> Unit,
 ) {
     var confirming by remember { mutableStateOf(false) }
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(vertical = 2.dp)
-            .clip(RoundedCornerShape(18.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainer)
-            .clickable { confirming = !confirming }
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.padding(end = 8.dp)) {
+    val pendingSuffix = if (entry.pending) " · " + stringResource(R.string.wear_journal_pending) else ""
+    CockpitListItem(
+        title = entry.title,
+        subtitle = time + pendingSuffix,
+        onClick = { confirming = true },
+        showChevron = false,
+        modifier = Modifier.padding(horizontal = 10.dp, vertical = 1.dp),
+    )
+    if (confirming) {
+        CockpitDialog(
+            title = entry.title,
+            onDismissRequest = { confirming = false },
+            confirmText = stringResource(R.string.wear_journal_delete),
+            onConfirm = {
+                confirming = false
+                onDelete()
+            },
+            dismissText = stringResource(R.string.cancel),
+        ) {
             Text(
-                text = time,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                text = entry.title,
-                style = MaterialTheme.typography.labelLarge,
-                maxLines = 1,
-            )
-            if (entry.pending) {
-                // Only the watch has this entry so far. Saying so is the difference between "saved"
-                // and "saved and delivered", which is the bug #502 was (#502).
-                Text(
-                    text = stringResource(R.string.wear_journal_pending),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                )
-            }
-        }
-        if (confirming) {
-            Button(
-                onClick = onDelete,
-                label = { Text(stringResource(R.string.wear_journal_delete)) },
+                text = time + pendingSuffix,
+                style = MaterialTheme.typography.bodySmall,
+                color = Cockpit.TextSecondary,
             )
         }
     }
@@ -295,41 +270,49 @@ fun JournalEntryScreen(
             )
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.padding(vertical = 8.dp),
             ) {
-                Button(
+                CockpitButton(
+                    text = "−",
                     onClick = { value = (value - step).coerceIn(min, max) },
-                    label = { Text("−") },
-                    modifier = Modifier.size(40.dp),
+                    style = CockpitButtonStyle.Secondary,
+                    modifier = Modifier.width(56.dp),
                 )
                 Text(
-                    text = format(value) + if (isInsulin) "U" else "g",
-                    style = MaterialTheme.typography.displaySmall,
-                    color = MaterialTheme.colorScheme.primary,
+                    text = format(value) + if (isInsulin) " U" else " g",
+                    fontFamily = PlexDataCondensed,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 38.sp,
+                    lineHeight = 42.sp,
+                    color = if (isInsulin) Cockpit.Primary else Cockpit.Carbs,
+                    maxLines = 1,
                 )
-                Button(
+                CockpitButton(
+                    text = "+",
                     onClick = { value = (value + step).coerceIn(min, max) },
-                    label = { Text("+") },
-                    modifier = Modifier.size(40.dp),
+                    style = CockpitButtonStyle.Secondary,
+                    modifier = Modifier.width(56.dp),
                 )
             }
             if (isInsulin && presets.size > 1) {
-                Button(
+                CockpitButton(
+                    text = preset?.name ?: "",
                     onClick = { presetIndex = (presetIndex + 1) % presets.size },
-                    label = { Text(preset?.name ?: "") },
+                    style = CockpitButtonStyle.Quiet,
                     modifier = Modifier.padding(bottom = 4.dp),
                 )
             } else if (isInsulin && preset != null) {
                 Text(
                     text = preset.name,
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = Cockpit.TextSecondary,
                     modifier = Modifier.padding(bottom = 4.dp),
                 )
             }
-            Button(
+            CockpitButton(
                 enabled = !sending,
+                text = stringResource(R.string.save),
                 onClick = {
                     sending = true
                     resultOk = null
@@ -351,14 +334,13 @@ fun JournalEntryScreen(
                         if (ok) onDone()
                     }
                 },
-                label = { Text(stringResource(R.string.save)) },
             )
             resultOk?.let { ok ->
                 if (!ok) {
                     Text(
                         text = stringResource(R.string.error),
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.error,
+                        color = Cockpit.Alarm,
                     )
                 }
             }
