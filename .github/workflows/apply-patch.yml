@@ -1,0 +1,24 @@
+name: Apply patch
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        required: true
+      message:
+        required: true
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply
+        run: |
+          curl -fsS -X POST -d 'inline=true' '${{ inputs.url }}' -o /tmp/x.patch
+          git apply --whitespace=nowarn /tmp/x.patch
+          git config user.name freebuff
+          git config user.email freebuff@users.noreply.github.com
+          git add -A
+          git commit -m '${{ inputs.message }}'
+          git push
