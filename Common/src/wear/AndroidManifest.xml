@@ -19,8 +19,10 @@
     <!-- watchfacepush 1.0.0 declares wear-sdk as required=true.
          The wear-sdk shared library is missing on current watches,
          the install is refused with "not compatible with your
-         smartphone". The app-level entry wins in the merger and
-         marks the library optional. -->
+         smartphone". The required attribute merges with OR, so a
+         plain required="false" in the app manifest does not win;
+         tools:replace forces the value to false (same pattern as
+         the androidx watchfacepush tests). -->
     <uses-permission android:name="com.google.wear.permission.PUSH_WATCH_FACES" />
 <!--    <uses-feature android:name="android.hardware.type.watch" android:required="false" /> -->
     <uses-feature android:name="android.hardware.type.watch" android:required="${requireWatch}" />
@@ -63,7 +65,7 @@
         </receiver>
 
         <uses-library android:name="com.google.android.wearable" android:required="false" />
-        <uses-library android:name="wear-sdk" android:required="false" />
+        <uses-library android:name="wear-sdk" android:required="false" tools:replace="android:required" />
 
 
 
