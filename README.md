@@ -1,120 +1,84 @@
-<img alt="Glucy" src="docs/brand/lockup.svg" width="360">
+# Glucy Watch-Build (Fork)
 
-**Glucy (formerly JugglucoNG)** is an open-source continuous glucose monitoring app for Android and Wear OS.
+Dieser Fork von [ctqvva/Glucy](https://github.com/ctqvva/Glucy) erweitert die **Wear-OS-Uhr**. Die Handy-App-Oberfläche bleibt unverändert. Veröffentlicht wird hier nur eine test-signierte Watch-APK.
 
-<sub>**English** · [Беларуская](docs/readme/README.be.md) · [中文](docs/readme/README.zh.md) · [Deutsch](docs/readme/README.de.md) · [Español](docs/readme/README.es.md) · [Français](docs/readme/README.fr.md) · [Magyar](docs/readme/README.hu.md) · [Italiano](docs/readme/README.it.md) · [Монгол](docs/readme/README.mn.md) · [Nederlands](docs/readme/README.nl.md) · [Polski](docs/readme/README.pl.md) · [Português](docs/readme/README.pt.md) · [Português (Brasil)](docs/readme/README.pt-BR.md) · [Русский](docs/readme/README.ru.md) · [Slovenčina](docs/readme/README.sk.md) · [Soomaali](docs/readme/README.so.md) · [Svenska](docs/readme/README.sv.md) · [Türkçe](docs/readme/README.tr.md) · [Українська](docs/readme/README.uk.md)</sub>
+## Voraussetzung
 
-> [!WARNING]
-> **Experimental software — not a medical device.**
->
-> Glucy may contain bugs and may display incorrect, delayed, or missing data. Do not rely on it as the sole basis for treatment, insulin dosing, diagnosis, or other medical decisions. Always verify clinically significant readings using the manufacturer's official system or another appropriate method.
+- Die **Glucy-Handy-App** von [ctqvva/Glucy](https://github.com/ctqvva/Glucy) ist Pflicht. Sie auf dem Handy installieren und mit der Uhr koppeln.
+- Die Uhr-App nutzt die Daten der Handy-App: Journal, Vorlagen, Mahlzeiten-Bibliothek, Alarm-Schwellen und Sensorstatus.
+- Den Sensor-Modus (Handy hält den Sensor oder Uhr/Standalone) schaltet man weiterhin nur in der Handy-App um.
 
-## Download
+## Installation der APK
 
-<!-- download-info:start -->
-[![Download Glucy 1.3.4-Alpha for Android](docs/assets/download-android.svg?version=1.3.4-Alpha)][download-phone] [![Nightly builds](docs/assets/download-nightly.svg)](https://github.com/ctqvva/Glucy/releases?q=nightly-&expanded=true) [![Add Glucy to Obtainium](docs/assets/download-obtainium.svg)](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/ctqvva/Glucy)
-<!-- download-info:end -->
+1. Im Fork unter [Releases](https://github.com/mysugarape/Glucy/releases) die neueste `wear-v…`-Prerelease öffnen.
+2. Die Datei `JugglucoNG-…-wear.apk` herunterladen.
+3. Auf der Uhr **Entwickleroptionen** und **ADB-Debugging** (oder WLAN-Debugging) einschalten.
+4. Uhr per USB oder WLAN mit dem Rechner verbinden und installieren:
 
-<sub>Android 8.0 or newer · [Release notes][download-release] · [Wear OS][download-wear] · [Phone DUB][download-phone-dub] · [Wear OS DUB][download-wear-dub]</sub>
+   ```sh
+   adb install -r JugglucoNG-1.3.4-Alpha-wear.apk
+   ```
 
-<details>
-<summary>Installation and other versions</summary>
+   Der Dateiname enthält die jeweilige Version.
+5. Uhr-App öffnen und die Berechtigungen erteilen. Das Zifferblatt **Glucy-Zifferblatt** im Zifferblatt-Picker hinzufügen.
 
-Open the downloaded APK on your phone. If Android asks, allow installation from
-the browser or file manager you used. Back up settings and data before updating;
-the matching APK updates your existing installation.
+Die APK ist test-signiert und kein Store-Release. Spätere Builds mit derselben Signatur aktualisieren die Installation.
 
-| Download | Use it for |
-| --- | --- |
-| **[Android phone][download-phone]** | The standard phone app; the right choice for most people |
-| [Wear OS][download-wear] | A Wear OS watch |
-| [Phone DUB][download-phone-dub] | A second phone app with its own data |
-| [Wear OS DUB][download-wear-dub] | The matching separate app on a Wear OS watch |
+## Zifferblatt-Einstellungen
 
-Standard and DUB installations update with their matching APK. Watch APKs are
-installed on the watch. [Nightlies](https://github.com/ctqvva/Glucy/releases?q=nightly-&expanded=true)
-are test builds from recent main changes; choose the file ending in `-phone.apk`
-for a standard phone.
+Am Zifferblatt lange drücken und **Anpassen** wählen (oder Uhr → Einstellungen → Anzeige → Zifferblatt):
 
-Browse [all releases](https://github.com/ctqvva/Glucy/releases) for older versions.
+- **Akzentfarbe:** Cockpit-Blau, Mint, Bernstein, Rosé, Einfarbig
+- **Ziffernverlauf:** Mint zu Gelb, Blau zu Violett, Bernstein zu Rot
+- **Hintergrund:** Punktraster, Schlicht, Tiefblau
+- **Always-on-Stil:** Gedimmt, Sparsam
+- **Sekunden anzeigen:** an/aus
+- **Wetter anzeigen:** an/aus
+- **Punktraster anzeigen:** an/aus
+- **Komplikationen:** Glukose, Glukosegrafik und Datum sind fest belegt. Akku, Schritte, IOB und COB sind belegbar. Die Glukoseanzeige zeigt bis zu drei Sensoren mit Pfeil; weitere stehen im Verlauf.
 
-## APK verification
+Das Zifferblatt kommt mit der Uhr-App über Watch Face Push und ist nicht als eigene APK zu installieren.
 
-To verify the authenticity of official APKs using AppVerifier or similar tools, use the following signing certificate SHA-256 fingerprint:
-`271de68a9057913f7030ae8959e43ebdb92007bd04bfe11b67c9ca4a072eff7e`
+## Funktionen der Watch-Version
 
-[Individual APK checksums](https://github.com/ctqvva/Glucy/releases/latest/download/update-manifest.json) are also available for phone builds.
-</details>
+- **Journal:** Einträge mit Notiz, Bearbeiten, Zeitpunkt ändern, Mahlzeiten aus der Handy-Bibliothek übernehmen.
+- **Vorlagen und Favoriten:** häufig genutzte Mengen auf der Uhr anlegen und löschen.
+- **Sensor:** Der Standalone-Modus der Handy-App wird gespiegelt. Die Uhr zeigt, wer den Sensor hält.
+- **Status:** Verbindung zum Handy, letzter Sync, Sensorstatus, Akku von Uhr und Sensor.
+- **Statistik:** TIR (70–180), Durchschnitt und GMI für 24 Stunden, 7 Tage und 14 Tage.
+- **Kachel:** drei Varianten – Wert mit Verlauf, großer Wert, Wert mit IOB/COB. Umschalten in den Uhr-Einstellungen.
+- **Alarme:** Schwellen nur anzeigen; Bearbeiten bleibt in der Handy-App. Dazu Sensor-Ablauf und Wechselstelle.
+- **Notizen:** Tastatur und Spracheingabe auf der Uhr.
+- **Zifferblatt:** Glukose, Verlauf, IOB/COB und anpassbare Komplikationen.
 
-<!-- download-links:start -->
-[download-phone]: https://github.com/ctqvva/Glucy/releases/download/1.3.4-Alpha/Glucy-1.3.4-Alpha.apk
-[download-wear]: https://github.com/ctqvva/Glucy/releases/download/1.3.4-Alpha/Glucy-1.3.4-Alpha-wear.apk
-[download-phone-dub]: https://github.com/ctqvva/Glucy/releases/download/1.3.4-Alpha/Glucy-1.3.4-Alpha-dub.apk
-[download-wear-dub]: https://github.com/ctqvva/Glucy/releases/download/1.3.4-Alpha/Glucy-1.3.4-Alpha-wear-dub.apk
-[download-release]: https://github.com/ctqvva/Glucy/releases/tag/1.3.4-Alpha
-<!-- download-links:end -->
+Keine Bolus-Rechner und keine Dosierhinweise.
 
-![Glucy dashboard, statistics, sensor management and settings](docs/screenshots/glucy-screens.png)
+## Bekannte Grenzen
 
-## Supported sensors
+- Die Handy-App ist Voraussetzung. Ohne Handy bleiben Journal, Vorlagen-Bibliothek und Statusdaten eingeschränkt.
+- Offline angelegte Journal-Einträge warten in einer Outbox auf den nächsten Sync. Einträge, die noch warten, kann man erst nach dem Sync bearbeiten.
+- Die Statistik rechnet nur mit Daten, die auf der Uhr vorhanden sind. Exporte gibt es auf der Uhr nicht.
+- Spracheingabe braucht einen Diktierdienst auf der Uhr. Wenn er fehlt, erscheint ein Hinweis; die Tastatur bleibt verfügbar.
+- Watch Face Push für das Zifferblatt braucht Wear OS 6. Auf älteren Uhren bleiben das alte Zifferblatt und die Komplikationen.
+- Die Watch-APK ist test-signiert. Die Handy-APK wird hier nicht veröffentlicht und nicht verändert.
 
-- Abbott FreeStyle Libre, Libre 2 / 2 Plus / 3 / 3 Plus
-- Dexcom G7 / ONE+ / Flex
-- Roche Accu-Chek SmartGuide
-- i-SENS CareSens Air
-- Sibionics GS1 (EU, Chinese, Hematonix) / GS1 Pro / GS3 (China) / Sibionics 2
-- MicroTech AiDex X / LinX / Vista / Smart / Lumi
-- Sinocare iCan i3 / i6
-- Yuwell Anytime CT3 / CT4 / CT5
-- Glutec MQ RGMS-30 / V3
-- Ottai M8 / X1 (SyAi)
-- Medtrum TouchCare Nano (MD3658)
+## Screenshots
 
-Abbott Lingo requires a compatible identity file.
+Echte Screenshots fehlen noch. Sie werden am Gerät erstellt; hier werden keine Bilder erfunden. Die Anleitung und die Dateinamen stehen in [docs/screenshots/wear/README.md](docs/screenshots/wear/README.md).
 
-Support for individual sensors is community-developed and may change or stop working as manufacturers update firmware, protocols, or online services.
+Geplante Screenshots:
 
-## Features
+- Hauptscreen — `docs/screenshots/wear/01-hauptscreen.png` (Platzhalter)
+- Menü — `docs/screenshots/wear/02-menue.png` (Platzhalter)
+- Journal — `docs/screenshots/wear/03-journal.png` (Platzhalter)
+- Statistik — `docs/screenshots/wear/04-statistik.png` (Platzhalter)
+- Kachel — `docs/screenshots/wear/05-kachel.png` (Platzhalter)
+- Zifferblatt — `docs/screenshots/wear/06-zifferblatt.png` (Platzhalter)
 
-**Glucose display.** Material 3 multisensor dashboard with trend arrow, delta, and reading history; statistics (time in range, GMI, AGP percentile views, exportable reports) with persistent time ranges; charts in the notification shade; always-on display; floating overlay; home-screen widgets; automatic dark mode.
+## Tests am Gerät
 
-**Alarms.** Custom alarm engine: low/high with time ranges and episodes, rate-of-change alarms (falling/rising fast), sensor-expiry warnings at configurable thresholds, signal-loss and forecast alerts, follower alerts. Alarms can be spoken (TTS), delayed, or vibrate-first, and a failed delivery does not silently consume the alarm.
+Die kurze Checkliste für Dev steht in [docs/wear-test-checklist.md](docs/wear-test-checklist.md).
 
-**Journal and insulin.** Food database with meal curves, dose calculator, insulin-on-board (IOB/eIOB) and carbs-on-board (COB) tracking, treatment intake from AAPS, treatment sync with Nightscout, quick-add entries.
+## Lizenz
 
-**Prediction.** On-device predictive simulation of glucose, insulin, and meals, with configurable model profiles.
-
-**Nightscout.** Upload readings and treatments, follow a remote site, and exchange IOB/eIOB/COB through `devicestatus` in both roles (opt-in). Long-acting insulin entries are supported.
-
-**Data.** Sensor-independent local database with export/import, direct import of Juggluco's TSV export, settings export, and non-destructive calibration exports. Per-sensor calibration models with chart and table views.
-
-**Sharing and integrations.** [Clone the app to another phone](docs/clone.md) over LAN or the internet (ICE/TURN, no account needed); `glucodata`-style broadcasts for other apps and watchfaces; Health Connect; Pebble; an [outbound API](docs/outbound-api.md) that pushes readings to chatbots, emergency SMS, or any webhook.
-
-## Building
-
-Requirements: JDK 21, Android SDK with NDK and CMake, and the libjuice submodule:
-
-```sh
-git submodule update --init
-
-./gradlew :Common:assembleMobileDebug --no-daemon
-./gradlew :Common:assembleMobileRelease --no-daemon
-```
-
-New user-facing strings go into `Common/src/main/res/values/strings.xml` and every `values-*` locale.
-
-Build helpers live in [scripts/](scripts/README.md), developer tools in `tools/`, and documentation images in `docs/assets/`. Historical root files are preserved in [tools/archive/root-cleanup/](tools/archive/root-cleanup/README.md).
-
-## Community
-
-[Website](https://glucy.org/) · [Discord](https://discord.gg/bmc22btqjP) · [Telegram](https://t.me/glucyorg)
-
-## Version history
-
-See the [Releases page](https://github.com/ctqvva/Glucy/releases) for the changelog of each Alpha build.
-
-## License and credits
-
-GPL-3.0 (see [LICENSE.txt](LICENSE.txt)). Forked from [Juggluco](https://github.com/j-kaltes/Juggluco) by Jaap Korthals Altes. Developed by [ctqvva](https://github.com/ctqvva) with contributions from the community.
-
-**Disclaimer:** This software is provided **"as is"**, without warranty of any kind, to the fullest extent permitted by applicable law. Glucy is experimental software and is **not a medical device**. The authors and contributors make no guarantees regarding its accuracy, reliability, availability, or fitness for any particular purpose. Always verify clinically significant readings using the manufacturer's official system or another appropriate method before making treatment decisions.
+Dieser Fork steht unter der **GNU General Public License v3.0 (GPL-3.0)**. Siehe [LICENSE.txt](LICENSE.txt). Grundlage ist [ctqvva/Glucy](https://github.com/ctqvva/Glucy); Änderungen in diesem Fork stehen ebenfalls unter GPL-3.0.
