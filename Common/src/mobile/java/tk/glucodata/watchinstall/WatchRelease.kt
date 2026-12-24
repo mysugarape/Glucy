@@ -20,7 +20,7 @@ import java.net.HttpURLConnection
 internal class ReleaseFailure(val reason: UpdateError) : Exception()
 
 internal object WatchRelease {
-    /** Fork repository that publishes the matching Wear APK next to the phone companion APK. */
+    /** Fork repository that publishes the Wear APK next to the Glucy Handy-App (Fork). */
     const val REPO = "mysugarape/Glucy"
 
     private val digest = Regex("sha256:[0-9a-f]{64}")
@@ -48,13 +48,13 @@ internal object WatchRelease {
             val name = phone.getString("name")
             if (!name.endsWith(suffix)) continue
             val stem = name.removeSuffix(suffix)
-            // Fork test builds publish the matching phone app as "<prefix>-<version>-phone-companion.apk"
-            // next to "<prefix>-<version>-wear.apk". Accept it only as a pair in the same release.
-            val companionStem = stem.removeSuffix("-phone-companion")
+            // Fork test builds publish the Glucy Handy-App (Fork) as
+            // "Glucy-Handy-App-Fork-<version>.apk" next to "JugglucoNG-<version>-wear.apk".
+            // Accept it only as a pair in the same release.
+            val forkPhoneStem = "Glucy-Handy-App-Fork-$version"
             val baseStem = when {
                 stem == "Glucy-$version" || stem == "JugglucoNG-$version" -> stem
-                companionStem != stem && suffix == ".apk" &&
-                    (companionStem == "Glucy-$version" || companionStem == "JugglucoNG-$version") -> companionStem
+                suffix == ".apk" && stem == forkPhoneStem -> "JugglucoNG-$version"
                 nightly.matches(stem) -> stem
                 else -> continue
             }
