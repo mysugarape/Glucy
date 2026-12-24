@@ -1,12 +1,13 @@
-# Wear APK build for this fork (mysugarape/JugglucoNG).
+# Wear APK build for this fork (mysugarape/Glucy).
 #
 # The upstream workflows (signed-build, nightly, release, dev-build) are gated
 # to the upstream repo IDs and the production-signing secrets, so they never
-# run here. This workflow is fork-local: Wear app plus a matching test-signed
-# phone companion APK (needed because the Wear Data Layer requires the same
-# signing certificate on both sides), no production signing. It uses the
-# bundled test keystore (Common/everyone.keystore),
-# so the APKs install and update for testing; they are not store releases.
+# run here. This workflow is fork-local: it builds the Wear app (our continued
+# development) and the normal Glucy Handy-App (Fork) with unchanged phone
+# features, both from the same commit and signed with the same bundled test
+# keystore (Common/everyone.keystore). The shared package name and signing
+# certificate let the Wear Data Layer connect both apps. No production signing,
+# no separate phone release.
 #
 # Every green run uploads both APKs as workflow artifacts and publishes a
 # prerelease named wear-v<appVersion>-build<run number>-<short SHA> with a
@@ -27,7 +28,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build Wear APK
+    name: Build Wear APK and Glucy Handy-App (Fork)
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
@@ -68,13 +69,13 @@ jobs:
           ./gradlew :Common:testWearDebugUnitTest
           --stacktrace
 
-      # The watch journal bridge calls phone journal code. Build the matching phone app
-      # with the same bundled test keystore: the Wear Data Layer only connects apps
-      # with the same package name AND signing certificate. The official Glucy phone
-      # APK uses a different key, so the test-signed Wear APK needs this companion APK
-      # to receive readings. It is attached to the Wear prerelease; no separate phone
-      # release is made.
-      - name: Assemble matching phone companion APK (test-signed)
+      # The normal Glucy phone app from this fork, phone features unchanged,
+      # built in the same run with the same bundled test keystore. Package name
+      # (tk.glucodata.ng) and signing certificate match the Wear APK; the Wear
+      # Data Layer needs both. The official Glucy phone APK from ctqvva/Glucy
+      # uses another key, so Dev uses this Glucy Handy-App (Fork) instead. It is
+      # attached to the Wear prerelease; no separate phone release is made.
+      - name: Assemble Glucy Handy-App (Fork) release APK (test-signed)
         run: >
           ./gradlew :Common:assembleMobileRelease
           -PjugglucoAbi=arm64-v8a
@@ -105,7 +106,7 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: phone-companion-apk-${{ github.sha }}
+          name: glucy-handy-app-fork-apk-${{ github.sha }}
           path: Common/build/outputs/apk/mobile/release/*.apk
           if-no-files-found: error
           retention-days: 30
@@ -130,7 +131,7 @@ jobs:
 
       - uses: actions/download-artifact@v8
         with:
-          name: phone-companion-apk-${{ github.sha }}
+          name: glucy-handy-app-fork-apk-${{ github.sha }}
           path: dist/phone
 
       - name: Collect release assets
@@ -141,7 +142,7 @@ jobs:
           version=$(sed -n "s/^ *appVersionName *= *'\(.*\)'.*/\1/p" Common/build.gradle)
           phone=$(find dist/phone -maxdepth 1 -name '*.apk' | head -n 1)
           test -n "$phone"
-          cp "$phone" "release-assets/JugglucoNG-${version}-phone-companion.apk"
+          cp "$phone" "release-assets/Glucy-Handy-App-Fork-${version}.apk"
           ls -l release-assets
 
       - name: Build release notes
@@ -161,14 +162,22 @@ jobs:
             echo "Commit: $SHORT_SHA"
             echo "Run: $RUN_URL"
             echo
-            echo "Two test-signed APKs. Not a store release."
+            echo "Zwei test-signierte APKs aus demselben Build. Kein Store-Release."
             echo
-            echo "- \`JugglucoNG-${version}-wear.apk\`: Wear app (armeabi-v7a + arm64-v8a)."
-            echo "- \`JugglucoNG-${version}-phone-companion.apk\`: matching phone app for testing."
+            echo "- \`JugglucoNG-${version}-wear.apk\`: Wear-App (armeabi-v7a + arm64-v8a), unsere Weiterentwicklung."
+            echo "- \`Glucy-Handy-App-Fork-${version}.apk\`: normale Glucy-Handy-App aus dem Fork, unveränderter Funktionsumfang."
             echo
-            echo "The Wear Data Layer only connects apps with the same package name and signing certificate. The official Glucy phone APK is signed with a different key, so it cannot send readings to this test-signed Wear APK. Install the phone companion APK from this release, then switch on **Settings → Watches → Wear OS** in the phone app. Uninstall the official Glucy phone app first if it is installed (same package name, different key); back up your data before that."
+            echo "Beide APKs haben denselben Paketnamen (\`tk.glucodata.ng\`) und denselben Testschlüssel. Die offizielle Glucy-Handy-App hat einen anderen Schlüssel und passt deshalb nicht zu dieser Wear-APK. Installiere die **Glucy Handy-App (Fork)** aus diesem Release."
             echo
-            echo "The sensor stays connected to the phone app. The watch receives the readings through the phone (Companion mode). Direct sensor on the watch stays optional."
+            echo "## Installation"
+            echo
+            echo "1. Daten auf dem Handy sichern."
+            echo "2. Die offizielle Glucy-App auf dem Handy deinstallieren (gleicher Paketname, anderer Schlüssel)."
+            echo "3. \`Glucy-Handy-App-Fork-${version}.apk\` auf dem Handy installieren."
+            echo "4. In der Handy-App **Einstellungen → Uhren → Wear OS** einschalten."
+            echo "5. \`JugglucoNG-${version}-wear.apk\` auf der Uhr installieren (ADB)."
+            echo
+            echo "Der Sensor bleibt mit der Handy-App verbunden. Die Uhr bekommt die Werte über die Handy-App. Ein Sensor direkt an der Uhr bleibt optional."
             echo
             echo "## Changes"
             echo
@@ -181,13 +190,15 @@ jobs:
             echo
             echo "## Watch test checklist"
             echo
-            echo "- [ ] Watch and phone use the test-signed pair from this prerelease; phone app has Settings → Watches → Wear OS switched on"
-            echo "- [ ] Watch shows the phone readings while the sensor is connected to the phone (Companion mode)"
-            echo "- [ ] Back-swipe returns to the previous screen on every page"
-            echo "- [ ] Widgets and tile update with fresh values"
-            echo "- [ ] Sync with the phone app works (readings, journal, alerts)"
-            echo "- [ ] Alarms trigger and can be acknowledged/snoozed on the watch"
-            echo "- [ ] Standalone mode: sensor switches to the watch and back"
+            echo "- [ ] Uhr und Handy nutzen die Glucy Handy-App (Fork) und die Wear-APK aus demselben Prerelease; in der Handy-App ist **Einstellungen → Uhren → Wear OS** eingeschaltet"
+            echo "- [ ] Die Uhr zeigt die Werte der Handy-App, solange der Sensor mit der Handy-App verbunden ist"
+            echo "- [ ] **Uhr einrichten** erkennt die Uhr-App; **Uhr-App prüfen** liefert einen frischen Status"
+            echo "- [ ] **Sensor automatisch wechseln** (Standard: aus): Handy außer Reichweite → Uhr übernimmt den Sensor; Handy zurück → Handy übernimmt wieder"
+            echo "- [ ] Zurück-Wischen führt auf jeder Seite zur vorherigen Ansicht"
+            echo "- [ ] Kachel und Widgets aktualisieren mit frischen Werten"
+            echo "- [ ] Sync mit der Handy-App funktioniert (Werte, Journal, Alarme)"
+            echo "- [ ] Alarme auslösen und lassen sich auf der Uhr bestätigen oder verschieben"
+            echo "- [ ] Standalone-Modus: Sensor wechselt zur Uhr und zurück"
           } > release-notes.md
           cat release-notes.md
 
