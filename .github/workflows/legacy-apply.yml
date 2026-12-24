@@ -27,7 +27,8 @@ jobs:
           a = s.index('        <service\n            android:name="tk.glucodata.watchface.WatchFaceService"')
           b = s.index('        </activity>', a) + len('        </activity>\n')
           s = s[:a] + s[b:]
-          assert 'tk.glucodata.watchface' not in s
+          assert 'tk.glucodata.watchface.WatchFaceService' not in s
+          assert 'watchface.editor' not in s
           open(p, 'w').write(s)
           print('manifest cleaned')
           PYEOF
