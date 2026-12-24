@@ -1,0 +1,24 @@
+name: Apply patch
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Apply
+        run: |
+          cat e7b.0* | base64 -d | gzip -dc > /tmp/e7b.patch
+          git apply --whitespace=nowarn /tmp/e7b.patch
+          git rm -q e7b.0*
+          git rm -q test-failure.txt || true
+          git rm -q .github/workflows/test-diag.yml || true
+          git config user.name freebuff
+          git config user.email freebuff@users.noreply.github.com
+          git add -A
+          git commit -m "Etappe 7: Status, Statistik, Sensor-Wechselstelle und Kachel-Varianten"
+          git push
