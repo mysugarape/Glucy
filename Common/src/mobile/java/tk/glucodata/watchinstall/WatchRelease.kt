@@ -20,6 +20,9 @@ import java.net.HttpURLConnection
 internal class ReleaseFailure(val reason: UpdateError) : Exception()
 
 internal object WatchRelease {
+    /** Fork repository that publishes the matching Wear APK next to the phone companion APK. */
+    const val REPO = "mysugarape/Glucy"
+
     private val digest = Regex("sha256:[0-9a-f]{64}")
     private val nightly = Regex("(?:Glucy|JugglucoNG)-nightly-[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9a-f]{7,40}-phone")
 
@@ -45,8 +48,17 @@ internal object WatchRelease {
             val name = phone.getString("name")
             if (!name.endsWith(suffix)) continue
             val stem = name.removeSuffix(suffix)
-            if (stem != "Glucy-$version" && stem != "JugglucoNG-$version" && !nightly.matches(stem)) continue
-            val wear = stem.removeSuffix("-phone") + "-wear" + suffix
+            // Fork test builds publish the matching phone app as "<prefix>-<version>-phone-companion.apk"
+            // next to "<prefix>-<version>-wear.apk". Accept it only as a pair in the same release.
+            val companionStem = stem.removeSuffix("-phone-companion")
+            val baseStem = when {
+                stem == "Glucy-$version" || stem == "JugglucoNG-$version" -> stem
+                companionStem != stem && suffix == ".apk" &&
+                    (companionStem == "Glucy-$version" || companionStem == "JugglucoNG-$version") -> companionStem
+                nightly.matches(stem) -> stem
+                else -> continue
+            }
+            val wear = baseStem.removeSuffix("-phone") + "-wear" + suffix
             val file = files.singleOrNull { it.optString("name") == wear } ?: continue
             val sha = file.optString("digest").takeIf(digest::matches) ?: continue
             val tag = release.getString("tag_name")
@@ -115,7 +127,7 @@ internal object WatchRelease {
         packageId: String,
         fetch: (String) -> TextResponse = UpdateSourceClient::releaseListing,
     ): AvailableUpdate? {
-        val api = "https://api.github.com/repos/${BuildConfig.UPDATE_REPO}/releases"
+        val api = "https://api.github.com/repos/$REPO/releases"
         // Also check the latest stable release when nightlies fill the first page.
         for (url in listOf("$api?per_page=50", "$api/latest")) {
             currentCoroutineContext().ensureActive()
@@ -130,7 +142,7 @@ internal object WatchRelease {
             }
             try {
                 val list = JSONArray(if (latest) "[$body]" else body)
-                match(list, installed, BuildConfig.BASE_VERSION_NAME, packageId)?.let { return it }
+                match(list, installed, BuildConfig.BASE_VERSION_NAME, packageId, REPO)?.let { return it }
             } catch (_: JSONException) {
                 throw ReleaseFailure(UpdateError.PARSE)
             }
