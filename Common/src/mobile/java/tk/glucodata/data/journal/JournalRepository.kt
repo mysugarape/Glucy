@@ -636,6 +636,8 @@ class JournalRepository {
     private fun isMirroredSource(source: JournalEntrySource): Boolean =
         isExternalJournalMirrorSource(source)
 
+    suspend fun getEntryById(id: Long): JournalEntry? = dao.getEntryById(id)?.toModel()
+
     suspend fun getInsulinPresetsSnapshot(): List<JournalInsulinPreset> {
         return dao.getInsulinPresets().map(JournalInsulinPresetEntity::toModel)
     }

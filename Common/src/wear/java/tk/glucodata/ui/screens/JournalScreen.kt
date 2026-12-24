@@ -67,6 +67,10 @@ private const val ACTIVITY_REFRESH_MS = 60_000L
 fun JournalScreen(
     onAddInsulin: () -> Unit,
     onAddCarbs: () -> Unit,
+    onAddNote: () -> Unit = {},
+    onOpenMeals: () -> Unit = {},
+    onOpenTemplates: () -> Unit = {},
+    onEdit: (WearJournalSync.Entry) -> Unit = {},
 ) {
     // Collected, not polled: the old loop checked the cache ten times at 600 ms
     // and gave up, so a serve arriving a moment later never showed at all.
@@ -124,6 +128,31 @@ fun JournalScreen(
                 )
             }
         }
+        item {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp),
+            ) {
+                CockpitButton(
+                    text = stringResource(R.string.journal_note),
+                    onClick = onAddNote,
+                    style = CockpitButtonStyle.Secondary,
+                    modifier = Modifier.weight(1f),
+                )
+                CockpitButton(
+                    text = stringResource(R.string.journal_meals),
+                    onClick = onOpenMeals,
+                    style = CockpitButtonStyle.Secondary,
+                    modifier = Modifier.weight(1f),
+                )
+                CockpitButton(
+                    text = stringResource(R.string.journal_templates),
+                    onClick = onOpenTemplates,
+                    style = CockpitButtonStyle.Secondary,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
         if (!activity.isEmpty) {
             item { JournalActivityBlock(activity) }
         }
@@ -137,11 +166,11 @@ fun JournalScreen(
                 )
             }
         }
-        items(journal.entries) { entry ->
+        items(journal.entries, key = { "${it.id}:${it.entryIdentity}:${it.timestampMs}" }) { entry ->
             JournalEntryRow(
                 entry = entry,
                 time = timeFormat.format(Date(entry.timestampMs)),
-                onDelete = { WearJournalSync.sendDelete(entry.id, entry.timestampMs) },
+                onClick = { onEdit(entry) },
             )
         }
     }
@@ -182,35 +211,18 @@ private fun JournalActivityBlock(activity: WearJournalIobDisplay) {
 private fun JournalEntryRow(
     entry: WearJournalSync.Entry,
     time: String,
-    onDelete: () -> Unit,
+    onClick: () -> Unit,
 ) {
-    var confirming by remember { mutableStateOf(false) }
     val pendingSuffix = if (entry.pending) " · " + stringResource(R.string.wear_journal_pending) else ""
+    val shownTitle = if (entry.type == WearJournalSync.TYPE_NOTE && entry.note.isNotBlank()) entry.note else entry.title
     CockpitListItem(
-        title = entry.title,
-        subtitle = time + pendingSuffix,
-        onClick = { confirming = true },
-        showChevron = false,
+        title = shownTitle,
+        subtitle = time + pendingSuffix +
+            if (entry.note.isNotBlank() && entry.type != WearJournalSync.TYPE_NOTE) " · " + entry.note else "",
+        onClick = onClick,
+        showChevron = true,
         modifier = Modifier.padding(horizontal = 10.dp, vertical = 1.dp),
     )
-    if (confirming) {
-        CockpitDialog(
-            title = entry.title,
-            onDismissRequest = { confirming = false },
-            confirmText = stringResource(R.string.wear_journal_delete),
-            onConfirm = {
-                confirming = false
-                onDelete()
-            },
-            dismissText = stringResource(R.string.cancel),
-        ) {
-            Text(
-                text = time + pendingSuffix,
-                style = MaterialTheme.typography.bodySmall,
-                color = Cockpit.TextSecondary,
-            )
-        }
-    }
 }
 
 /**
@@ -227,9 +239,19 @@ fun JournalEntryScreen(
     // A dose with no preset carries no insulin curve, so the forecast cannot
     // model it — it would predict as though the dose never happened. Default to
     // the first preset the phone sent and let the user step through them.
-    val presets = remember { WearJournalSync.cached().presets }
+    var presetRevision by remember { mutableStateOf(0) }
+    val favourites = remember(presetRevision) { WearJournalExtras.favouritePresets() }
+    val presets = remember(presetRevision) {
+        WearJournalSync.cached().presets.sortedByDescending { it.id in favourites }
+    }
+    val templates = remember(presetRevision) {
+        WearJournalExtras.templates().filter {
+            it.type == (if (isInsulin) WearJournalSync.TYPE_INSULIN else WearJournalSync.TYPE_CARBS)
+        }
+    }
     var presetIndex by remember { mutableStateOf(0) }
     val preset = presets.getOrNull(presetIndex)
+    var note by remember { mutableStateOf("") }
     val focusRequester = remember { FocusRequester() }
     val step = if (isInsulin) 0.5f else 5f
     val min = if (isInsulin) 0.5f else 5f
@@ -310,6 +332,36 @@ fun JournalEntryScreen(
                     modifier = Modifier.padding(bottom = 4.dp),
                 )
             }
+            if (isInsulin && preset != null) {
+                CockpitButton(
+                    text = if (preset.id in favourites) "★ " + preset.name else "☆ " + preset.name,
+                    onClick = {
+                        WearJournalExtras.toggleFavouritePreset(preset.id)
+                        presetRevision++
+                    },
+                    style = CockpitButtonStyle.Quiet,
+                    modifier = Modifier.padding(bottom = 2.dp),
+                )
+            }
+            if (templates.isNotEmpty()) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.padding(vertical = 2.dp),
+                ) {
+                    templates.take(3).forEach { template ->
+                        CockpitButton(
+                            text = template.name,
+                            onClick = { value = template.amount },
+                            style = CockpitButtonStyle.Secondary,
+                        )
+                    }
+                }
+            }
+            WatchTextField(
+                value = note,
+                onValueChange = { note = it.take(400) },
+                modifier = Modifier.padding(vertical = 4.dp),
+            )
             CockpitButton(
                 enabled = !sending,
                 text = stringResource(R.string.save),
@@ -327,6 +379,7 @@ fun JournalEntryScreen(
                                 amount = value,
                                 presetId = if (isInsulin) preset?.id ?: 0L else 0L,
                                 title = format(value) + if (isInsulin) " U" else " g",
+                                note = note.trim(),
                             )
                         }
                         resultOk = ok

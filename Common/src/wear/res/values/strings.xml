@@ -69,4 +69,24 @@
     <string name="wear_sensor_claim_phone_only">Switching between standalone and companion is done in the phone app.</string>
     <string name="wear_sensor_forget_hint">Removes this sensor from this watch only.</string>
     <string name="wear_alarm_swipe_hint">Swipe to dismiss</string>
+    <string name="journal_note">Note</string>
+    <string name="journal_meals">Meals</string>
+    <string name="journal_templates">Templates</string>
+    <string name="journal_templates_title">Quick templates</string>
+    <string name="journal_template_name">Name</string>
+    <string name="journal_template_add">Save template</string>
+    <string name="journal_no_templates">No templates yet.</string>
+    <string name="journal_edit_title">Edit entry</string>
+    <string name="journal_note_title">New note</string>
+    <string name="journal_note_hint">Type a note…</string>
+    <string name="journal_voice">Voice</string>
+    <string name="journal_voice_unavailable">Voice input is not available.</string>
+    <string name="journal_time">Time</string>
+    <string name="journal_time_minus">−15 min</string>
+    <string name="journal_time_plus">+15 min</string>
+    <string name="journal_meal_title">Meals from phone</string>
+    <string name="journal_no_meals">No meals in the phone library.</string>
+    <string name="journal_favorite">Favourite</string>
+    <string name="journal_carbs_short">g carbs</string>
+    <string name="journal_edit_pending">Waiting for phone — edit after sync.</string>
 </resources>

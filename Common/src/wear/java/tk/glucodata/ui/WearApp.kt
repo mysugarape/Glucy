@@ -3,6 +3,8 @@ package tk.glucodata.ui
 import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext
@@ -33,6 +35,10 @@ object WearRoutes {
     const val EXCHANGE = "exchange"
     const val JOURNAL = "journal"
     const val JOURNAL_ENTRY = "journalentry"
+    const val JOURNAL_NOTE = "journalnote"
+    const val JOURNAL_MEALS = "journalmeals"
+    const val JOURNAL_TEMPLATES = "journaltemplates"
+    const val JOURNAL_EDIT = "journaledit"
     const val READING_ACTIONS = "readingactions"
 }
 
@@ -203,7 +209,40 @@ private fun WearNavContent(navController: androidx.navigation.NavHostController)
                 tk.glucodata.ui.screens.JournalScreen(
                     onAddInsulin = { navController.navigate(journalEntryRoute(true, 0L)) },
                     onAddCarbs = { navController.navigate(journalEntryRoute(false, 0L)) },
+                    onAddNote = { navController.navigate(WearRoutes.JOURNAL_NOTE) },
+                    onOpenMeals = { navController.navigate(WearRoutes.JOURNAL_MEALS) },
+                    onOpenTemplates = { navController.navigate(WearRoutes.JOURNAL_TEMPLATES) },
+                    onEdit = { entry ->
+                        if (entry.id > 0L && !entry.pending) {
+                            navController.navigate("${WearRoutes.JOURNAL_EDIT}?id=${entry.id}")
+                        }
+                    },
                 )
+            }
+            composable(WearRoutes.JOURNAL_NOTE) {
+                tk.glucodata.ui.screens.JournalNoteScreen(onDone = { navController.popBackStack() })
+            }
+            composable(WearRoutes.JOURNAL_MEALS) {
+                tk.glucodata.ui.screens.JournalMealsScreen(onDone = { navController.popBackStack() })
+            }
+            composable(WearRoutes.JOURNAL_TEMPLATES) {
+                tk.glucodata.ui.screens.JournalTemplatesScreen(onDone = { navController.popBackStack() })
+            }
+            composable(
+                route = "${WearRoutes.JOURNAL_EDIT}?id={id}",
+                arguments = listOf(androidx.navigation.navArgument("id") { defaultValue = "0" }),
+            ) { entry ->
+                val id = entry.arguments?.getString("id")?.toLongOrNull() ?: 0L
+                val current by tk.glucodata.WearJournalSync.journal.collectAsState()
+                val target = current.entries.firstOrNull { it.id == id && !it.pending }
+                if (target != null) {
+                    tk.glucodata.ui.screens.JournalEditScreen(
+                        entry = target,
+                        onDone = { navController.popBackStack() },
+                    )
+                } else {
+                    androidx.compose.runtime.LaunchedEffect(Unit) { navController.popBackStack() }
+                }
             }
             composable(
                 route = "${WearRoutes.JOURNAL_ENTRY}?insulin={insulin}&reading={reading}",

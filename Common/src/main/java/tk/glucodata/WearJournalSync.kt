@@ -58,6 +58,7 @@ object WearJournalSync {
 
     const val CMD_ADD = 1
     const val CMD_DELETE = 2
+    const val CMD_EDIT = 3
 
     /** Matches the ordinals of the phone's JournalEntryType. */
     const val TYPE_INSULIN = 0
@@ -102,6 +103,8 @@ object WearJournalSync {
         val absorptionMinutes: Int? = null,
         /** True while the entry is only on the watch, waiting to be confirmed by a serve. */
         val pending: Boolean = false,
+        /** Free-text note attached to an entry (appended note block; older payloads have none). */
+        val note: String = "",
     ) {
         override fun equals(other: Any?): Boolean {
             if (this === other) return true
@@ -110,7 +113,7 @@ object WearJournalSync {
             return timestampMs == other.timestampMs && id == other.id && type == other.type &&
                 amount.compareTo(other.amount) == 0 && title == other.title && presetId == other.presetId &&
                 entryIdentity == other.entryIdentity && pending == other.pending &&
-                absorptionMinutes == other.absorptionMinutes &&
+                note == other.note && absorptionMinutes == other.absorptionMinutes &&
                 curveMinutes.contentEquals(other.curveMinutes) &&
                 curveActivity.contentEquals(other.curveActivity)
         }
@@ -138,10 +141,21 @@ object WearJournalSync {
         override fun hashCode(): Int = id.hashCode() * 31 + name.hashCode()
     }
 
+    data class Food(
+        val id: Long,
+        val name: String,
+        val carbsGrams: Float,
+        val proteinGrams: Float = 0f,
+        val fatGrams: Float = 0f,
+        val referenceGrams: Float = 0f,
+        val absorptionMinutes: Int = 0,
+    )
+
     data class Journal(
         val enabled: Boolean = false,
         val entries: List<Entry> = emptyList(),
         val presets: List<Preset> = emptyList(),
+        val foods: List<Food> = emptyList(),
         /**
          * Whether the phone sent the appended identity block, which is what a phone does from the
          * build that de-duplicates a watch entry (#511). It replaces a version gate: bumping
@@ -280,9 +294,11 @@ object WearJournalSync {
         val sentOnce: Boolean = false,
         /**
          * What the watch showed for this entry, kept so a pending one reads the same as the
-         * phone's own. Never sent: the phone derives its own title from the type and the amount.
+         * phone's own.
          */
         val title: String = "",
+        /** Free-text note for this entry; sent in the appended optional command block. */
+        val note: String = "",
     )
 
     private const val KEY_OUTBOX = "outbox"
@@ -302,6 +318,7 @@ object WearJournalSync {
             item.presetId.toString(),
             item.sentOnce.toString(),
             item.title,
+            item.note,
         ).joinToString(FIELD_SEPARATOR)
     }
 
@@ -317,7 +334,7 @@ object WearJournalSync {
         val fields = line.split(FIELD_SEPARATOR)
         if (fields.size < 9) return null
         val command = fields[1].toIntOrNull() ?: return null
-        if (command != CMD_ADD && command != CMD_DELETE) return null
+        if (command != CMD_ADD && command != CMD_DELETE && command != CMD_EDIT) return null
         return Pending(
             identity = fields[0].takeIf { it.isNotEmpty() } ?: return null,
             command = command,
@@ -328,6 +345,7 @@ object WearJournalSync {
             presetId = fields[6].toLongOrNull() ?: return null,
             sentOnce = fields[7].toBooleanStrictOrNull() ?: false,
             title = fields[8],
+            note = fields.getOrElse(9) { "" },
         )
     }
 
@@ -340,7 +358,7 @@ object WearJournalSync {
      * ways to be wrong.
      */
     internal fun mayRepeat(item: Pending, identityEcho: Boolean): Boolean =
-        item.command == CMD_DELETE || identityEcho
+        item.command == CMD_DELETE || item.command == CMD_EDIT || identityEcho
 
     /**
      * Whether a serve proves the phone has this item.
@@ -353,6 +371,11 @@ object WearJournalSync {
     internal fun confirmedBy(served: Journal, item: Pending): Boolean = when (item.command) {
         CMD_ADD -> served.identityEcho && served.entries.any { it.entryIdentity == item.identity }
         CMD_DELETE -> served.entries.none { it.id == item.entryId }
+        CMD_EDIT -> served.entries.any {
+            it.id == item.entryId && it.timestampMs == item.timestampMs &&
+                (it.amount.isNaN() && item.amount.isNaN() ||
+                    kotlin.math.abs(it.amount - item.amount) < 0.01f)
+        }
         else -> false
     }
 
@@ -424,6 +447,7 @@ object WearJournalSync {
                 presetId = item.presetId,
                 entryIdentity = item.identity,
                 pending = true,
+                note = item.note,
             )
         }
         val confirmed = served.entries.map { it.entryIdentity }.toSet()
@@ -468,6 +492,8 @@ object WearJournalSync {
                 amount = item.amount,
                 presetId = item.presetId,
                 entryIdentity = item.identity,
+                note = item.note,
+                title = item.title,
             )
             if (!delivered) return@map item
             changed = true
@@ -504,6 +530,7 @@ object WearJournalSync {
         amount: Float,
         presetId: Long = 0L,
         title: String = "",
+        note: String = "",
     ): Boolean {
         if (outboxPrefs() == null) return false
         val item = Pending(
@@ -515,6 +542,7 @@ object WearJournalSync {
             amount = amount,
             presetId = presetId,
             title = title,
+            note = note,
         )
         synchronized(outboxLock) { storeOutbox(outbox() + item) }
         flushPending()
@@ -541,6 +569,35 @@ object WearJournalSync {
         return true
     }
 
+    /** Watch: edit an entry the phone owns (amount, type, time, preset and note). */
+    @JvmStatic
+    fun sendEdit(
+        id: Long,
+        timestampMs: Long,
+        type: Int,
+        amount: Float,
+        presetId: Long = 0L,
+        title: String = "",
+        note: String = "",
+    ): Boolean {
+        if (id <= 0L || outboxPrefs() == null) return false
+        val item = Pending(
+            identity = nextIdentity(),
+            command = CMD_EDIT,
+            timestampMs = timestampMs,
+            entryId = id,
+            type = type,
+            amount = amount,
+            presetId = presetId,
+            title = title,
+            note = note,
+        )
+        synchronized(outboxLock) { storeOutbox(outbox() + item) }
+        flushPending()
+        refreshJournalComplications()
+        return true
+    }
+
     private fun sendCommand(
         command: Int,
         timestampMs: Long,
@@ -549,11 +606,17 @@ object WearJournalSync {
         amount: Float,
         presetId: Long,
         entryIdentity: String? = null,
+        note: String = "",
+        title: String = "",
     ): Boolean {
         val identity = entryIdentity.orEmpty().takeIf { it.isNotEmpty() }?.toByteArray(StandardCharsets.UTF_8)
+        val noteBytes = note.take(400).toByteArray(StandardCharsets.UTF_8)
+        val titleBytes = title.take(80).toByteArray(StandardCharsets.UTF_8)
         // Appended, so a phone that predates it reads the fixed fields and ignores the rest: the
         // command still applies, it just cannot de-duplicate a repeat (#502).
-        val buffer = ByteBuffer.allocate(1 + 1 + 8 + 8 + 1 + 4 + 8 + if (identity != null) 2 + identity.size else 0)
+        val size = 1 + 1 + 8 + 8 + 1 + 4 + 8 + (if (identity != null) 2 + identity.size else 0) +
+            2 + noteBytes.size + 2 + titleBytes.size
+        val buffer = ByteBuffer.allocate(size)
             .put(VERSION.toByte())
             .put(command.toByte())
             .putLong(timestampMs)
@@ -564,6 +627,8 @@ object WearJournalSync {
         if (identity != null) {
             buffer.putShort(identity.size.toShort()).put(identity)
         }
+        buffer.putShort(noteBytes.size.toShort()).put(noteBytes)
+        buffer.putShort(titleBytes.size.toShort()).put(titleBytes)
         // Wait for a reachable phone before marking the item as sent; the old
         // fire-and-forget call returned true with no peer and the queue then
         // believed the entry had left the watch (#502).
@@ -706,16 +771,20 @@ object WearJournalSync {
         // was read to its end; after a block this build stopped reading early the position is
         // somewhere inside it, and guessing would turn identity bytes into minutes.
         val absorption = if (identityBlock.complete) readAbsorptionMinutes(buffer, entries.size) else emptyList()
+        val notes = if (identityBlock.complete && absorption.size == entries.size) readNotes(buffer, entries.size) else emptyList()
+        val foods = if (identityBlock.complete && absorption.size == entries.size) readFoods(buffer) else emptyList()
         val withIdentity = entries.mapIndexed { index, entry ->
             entry.copy(
                 entryIdentity = identities.getOrElse(index) { "" },
                 absorptionMinutes = absorption.getOrNull(index)?.takeIf { it > 0 },
+                note = notes.getOrElse(index) { "" },
             )
         }
         return Journal(
             enabled,
             withIdentity.sortedByDescending { it.timestampMs },
             presets,
+            foods,
             identityEcho = buffer.position() > identityBlockStart,
             wireVersion = version,
         )
@@ -765,6 +834,42 @@ object WearJournalSync {
         return minutes
     }
 
+    /** Optional appended notes, one per served entry in payload order. Never fails a payload. */
+    private fun readNotes(buffer: ByteBuffer, entryCount: Int): List<String> {
+        if (buffer.remaining() < 2) return emptyList()
+        val count = buffer.short.toInt() and 0xFFFF
+        if (count != entryCount) return emptyList()
+        val notes = ArrayList<String>(count)
+        repeat(count) {
+            if (buffer.remaining() < 2) return notes
+            val length = buffer.short.toInt() and 0xFFFF
+            if (length > 2000 || buffer.remaining() < length) return notes
+            notes.add(ByteArray(length).also { buffer.get(it) }.toString(StandardCharsets.UTF_8))
+        }
+        return notes
+    }
+
+    /** Optional appended food-library entries, used for meals from the phone library. */
+    private fun readFoods(buffer: ByteBuffer): List<Food> {
+        if (buffer.remaining() < 2) return emptyList()
+        val count = buffer.short.toInt() and 0xFFFF
+        val foods = ArrayList<Food>()
+        repeat(count) {
+            if (buffer.remaining() < 8 + 2) return foods
+            val id = buffer.long
+            val nameLen = buffer.short.toInt() and 0xFFFF
+            if (nameLen > 200 || buffer.remaining() < nameLen + 4 * 4 + 2) return foods
+            val name = ByteArray(nameLen).also { buffer.get(it) }.toString(StandardCharsets.UTF_8)
+            val carbs = buffer.float
+            val protein = buffer.float
+            val fat = buffer.float
+            val reference = buffer.float
+            val absorption = buffer.short.toInt() and 0xFFFF
+            foods.add(Food(id, name, carbs, protein, fat, reference, absorption))
+        }
+        return foods
+    }
+
     /** Decodes a watch command; phone side. Returns null when malformed. */
     internal fun decodeCommand(data: ByteArray): Command? {
         if (data.size < 1 + 1 + 8 + 8 + 1 + 4 + 8) return null
@@ -779,7 +884,19 @@ object WearJournalSync {
             amount = buffer.float,
             presetId = buffer.long,
         )
-        return command.copy(entryIdentity = readIdentity(buffer))
+        val identity = readIdentity(buffer)
+        return command.copy(
+            entryIdentity = identity,
+            note = readOptionalText(buffer, 2000),
+            title = readOptionalText(buffer, 200),
+        )
+    }
+
+    private fun readOptionalText(buffer: ByteBuffer, maxBytes: Int): String {
+        if (buffer.remaining() < 2) return ""
+        val length = buffer.short.toInt() and 0xFFFF
+        if (length <= 0 || length > maxBytes || buffer.remaining() < length) return ""
+        return ByteArray(length).also { buffer.get(it) }.toString(StandardCharsets.UTF_8)
     }
 
     /**
@@ -803,5 +920,7 @@ object WearJournalSync {
         val presetId: Long,
         /** The id the watch gave this entry; the phone stores it and echoes it back. */
         val entryIdentity: String = "",
+        val note: String = "",
+        val title: String = "",
     )
 }

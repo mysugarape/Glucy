@@ -59,7 +59,11 @@ object WearJournalBridge : JournalBridge {
                         .take(MAX_ENTRIES)
                     val presets = repository.getInsulinPresetsSnapshot()
                         .filterNot { it.isArchived }
-                    encode(entries, presets)
+                    val foods = runCatching { repository.foods() }.getOrDefault(emptyList())
+                        .filterNot { it.isArchived }
+                        .sortedWith(compareByDescending<JournalFood> { it.useCount }.thenBy { it.displayName.lowercase() })
+                        .take(40)
+                    encode(entries, presets, foods = foods)
                 }
             }
         }.onFailure { Log.stack(LOG_ID, "serveEntries", it) }.getOrNull()
@@ -82,6 +86,8 @@ object WearJournalBridge : JournalBridge {
                     when (command.command) {
                         WearJournalSync.CMD_ADD -> {
                             val type = typeOf(command.type)
+                            val note = command.note.trim().takeIf { it.isNotEmpty() }
+                                ?: command.title.trim().takeIf { type == JournalEntryType.NOTE && it.isNotEmpty() }
                             repository.upsertEntry(
                                 JournalEntryInput(
                                     timestamp = command.timestampMs.takeIf { it > 0L }
@@ -90,20 +96,55 @@ object WearJournalBridge : JournalBridge {
                                         NotificationHistorySource.resolveSensorSerial()
                                     }.getOrNull(),
                                     type = type,
-                                    title = titleFor(type, command.amount),
+                                    title = if (type == JournalEntryType.NOTE) "Notiz"
+                                        else titleFor(type, command.amount),
+                                    note = note,
                                     amount = command.amount.takeIf { it.isFinite() && it > 0f },
                                     insulinPresetId = command.presetId.takeIf {
                                         it > 0L && type == JournalEntryType.INSULIN
                                     },
-                                    // The id the watch gave this entry, stored where every other
-                                    // producer's is (`meter:`, `pen:`, `clone:`) so the unique index
-                                    // and upsertEntry's match make a re-sent add the same row
-                                    // instead of a second one (#502).
                                     sourceRecordId = command.entryIdentity.takeIf { it.isNotEmpty() },
                                     source = JournalEntrySource.MANUAL,
                                 ),
                             )
                             true
+                        }
+                        WearJournalSync.CMD_EDIT -> {
+                            val existing = repository.getEntryById(command.id)
+                            if (existing == null) {
+                                false
+                            } else {
+                                val type = typeOf(command.type)
+                                val updatedTitle = when (type) {
+                                    JournalEntryType.NOTE -> "Notiz"
+                                    JournalEntryType.INSULIN, JournalEntryType.CARBS ->
+                                        titleFor(type, command.amount)
+                                    else -> command.title.ifBlank { existing.title }
+                                }
+                                repository.upsertEntry(
+                                    JournalEntryInput(
+                                        id = existing.id,
+                                        timestamp = command.timestampMs.takeIf { it > 0L } ?: existing.timestamp,
+                                        sensorSerial = existing.sensorSerial,
+                                        type = type,
+                                        title = updatedTitle,
+                                        note = command.note.trim().takeIf { it.isNotEmpty() },
+                                        amount = command.amount.takeIf { it.isFinite() && it > 0f },
+                                        glucoseValueMgDl = existing.glucoseValueMgDl,
+                                        durationMinutes = existing.durationMinutes,
+                                        intensity = existing.intensity,
+                                        insulinPresetId = command.presetId.takeIf {
+                                            it > 0L && type == JournalEntryType.INSULIN
+                                        },
+                                        foodId = existing.foodId,
+                                        proteinGrams = existing.proteinGrams,
+                                        fatGrams = existing.fatGrams,
+                                        source = existing.source,
+                                        sourceRecordId = existing.sourceRecordId,
+                                    ),
+                                )
+                                true
+                            }
                         }
                         WearJournalSync.CMD_DELETE -> {
                             if (command.id <= 0L) {
@@ -199,6 +240,7 @@ object WearJournalBridge : JournalBridge {
         entries: List<JournalEntry>,
         presets: List<JournalInsulinPreset>,
         carbAbsorptionGramsPerHourAt: (timestampMillis: Long) -> Float = phoneCarbAbsorptionRate(),
+        foods: List<JournalFood> = emptyList(),
     ): ByteArray {
         val presetsById = presets.associateBy { it.id }
         val encodedEntries = entries.map { entry ->
@@ -231,13 +273,23 @@ object WearJournalBridge : JournalBridge {
         // Appended after the identities, read only by a build that knows it: the minutes the phone's
         // own COB absorbs each carb entry over, so the watch needs no rate of its own.
         val absorption = encodedEntries.map { absorptionMinutesFor(it.entry, carbAbsorptionGramsPerHourAt) }
+        val notes = encodedEntries.map { encoded ->
+            val raw = (encoded.entry.note ?: "").toByteArray(StandardCharsets.UTF_8)
+            if (raw.size <= 2000) raw else raw.copyOf(2000)
+        }
+        val encodedFoods = foods.take(40).map { food ->
+            val raw = food.displayName.toByteArray(StandardCharsets.UTF_8)
+            food to if (raw.size <= 200) raw else raw.copyOf(200)
+        }
         val size = 1 + 1 + 2 +
             encodedEntries.sumOf { 8 + 8 + 1 + 4 + 1 + it.title.size + 8 + 1 + it.curve.size * 6 } +
             2 + encodedPresets.sumOf {
                 8 + 4 + 1 + it.second.size + 1 + curvePointsOf(it.first).size * 6
             } +
             2 + identities.sumOf { 1 + it.size } +
-            2 + absorption.size * 2
+            2 + absorption.size * 2 +
+            2 + notes.sumOf { 2 + it.size } +
+            2 + encodedFoods.sumOf { 8 + 2 + it.second.size + 4 * 4 + 2 }
         val buffer = ByteBuffer.allocate(size)
         buffer.put(WearJournalSync.VERSION.toByte())
         buffer.put(1)
@@ -277,6 +329,20 @@ object WearJournalBridge : JournalBridge {
         }
         buffer.putShort(absorption.size.toShort())
         absorption.forEach { buffer.putShort(it.toShort()) }
+        // Appended notes per entry, then the phone's food library for meals on the watch.
+        buffer.putShort(notes.size.toShort())
+        notes.forEach { note -> buffer.putShort(note.size.toShort()); buffer.put(note) }
+        buffer.putShort(encodedFoods.size.toShort())
+        encodedFoods.forEach { (food, name) ->
+            buffer.putLong(food.id)
+            buffer.putShort(name.size.toShort())
+            buffer.put(name)
+            buffer.putFloat(food.carbsGrams)
+            buffer.putFloat(food.proteinGrams ?: 0f)
+            buffer.putFloat(food.fatGrams ?: 0f)
+            buffer.putFloat(food.referenceGrams ?: 0f)
+            buffer.putShort(food.absorptionMinutes.coerceIn(0, 0xFFFF).toShort())
+        }
         return buffer.array()
     }
 
