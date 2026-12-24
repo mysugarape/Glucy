@@ -29,6 +29,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.Layout
@@ -218,8 +220,13 @@ fun MainScreen(
             .takeUnless { it.isEmpty }
     }
 
+    val listFocusRequester = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        runCatching { listFocusRequester.requestFocus() }
+    }
     ScreenScaffold(timeText = { TimeText() }) {
         ScalingLazyColumn(
+            modifier = Modifier.focusRequester(listFocusRequester),
             contentPadding = PaddingValues(top = 34.dp, bottom = 28.dp),
             userScrollEnabled = !chartOwnsDrag,
         ) {

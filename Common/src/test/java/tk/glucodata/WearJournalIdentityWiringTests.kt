@@ -77,9 +77,27 @@ class WearJournalIdentityWiringTests {
             text.contains("fun sendAdd(") && text.contains("storeOutbox(outbox() + item)"),
         )
         assertTrue(
+            "a failed or peerless send must not mark an item as sent",
+            text.contains("val delivered = sendCommand(") && text.contains("if (!delivered) return@map item"),
+        )
+        assertTrue(
+            "commands await a reachable phone instead of the old always-true fire-and-forget send",
+            text.substringAfter("private fun sendCommand(").contains("sendSyncMessageAwait("),
+        )
+        assertTrue(
             "a serve is the only proof available, so it has to be the thing that empties the queue",
             text.contains("val kept = outbox().filterNot { confirmedBy(served, it) }") &&
                 text.contains("reconcile(journal)"),
+        )
+    }
+
+    @Test
+    fun peerDiscoveryFlushesTheJournalOutbox() {
+        val sender = source("src/main/java/tk/glucodata/MessageSender.kt")
+        val wearableBlock = sender.substringAfter("if (isWearable) {").substringBefore("sendnetinfo()")
+        assertTrue(
+            "a phone peer appearing must trigger the journal outbox, not wait for the Journal screen",
+            wearableBlock.contains("WearJournalSync.flushPending()"),
         )
     }
 

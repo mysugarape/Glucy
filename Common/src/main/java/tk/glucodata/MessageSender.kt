@@ -142,7 +142,14 @@ class MessageSender(val activity: Context):CapabilityClient.OnCapabilityChangedL
                 // Pull from the last local reading on discovery and reconnect,
                 // even if the watch activity was already open. The ordinary
                 // request also refreshes prefs, toggles and alarm configuration.
-                if ((reachableIds - previousIds).isNotEmpty()) WearSync2.requestSync()
+                if ((reachableIds - previousIds).isNotEmpty()) {
+                    WearSync2.requestSync()
+                    // Deliver journal entries created while the phone was out of
+                    // reach as soon as a phone peer appears again (#502).
+                    if (reachableIds.isNotEmpty()) {
+                        scope.launch { runCatching { WearJournalSync.flushPending() } }
+                    }
+                }
             }
             // Negotiate along with discovery traffic, including when the phone
             // re-enables sync and a watch reading locally has no history request.

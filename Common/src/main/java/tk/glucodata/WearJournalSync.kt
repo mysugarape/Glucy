@@ -460,8 +460,7 @@ object WearJournalSync {
         val sent = items.map { item ->
             val repeat = item.sentOnce
             if (repeat && !mayRepeat(item, mayRepeat)) return@map item
-            changed = true
-            sendCommand(
+            val delivered = sendCommand(
                 command = item.command,
                 timestampMs = item.timestampMs,
                 id = item.entryId,
@@ -470,6 +469,8 @@ object WearJournalSync {
                 presetId = item.presetId,
                 entryIdentity = item.identity,
             )
+            if (!delivered) return@map item
+            changed = true
             item.copy(sentOnce = true)
         }
         if (changed) storeOutbox(sent)
@@ -563,7 +564,14 @@ object WearJournalSync {
         if (identity != null) {
             buffer.putShort(identity.size.toShort()).put(identity)
         }
-        return MessageSender.sendSyncMessage(WearMessagePath.SYNC2_JOURNAL_CMD, buffer.array())
+        // Wait for a reachable phone before marking the item as sent; the old
+        // fire-and-forget call returned true with no peer and the queue then
+        // believed the entry had left the watch (#502).
+        return MessageSender.sendSyncMessageAwait(
+            WearMessagePath.SYNC2_JOURNAL_CMD,
+            buffer.array(),
+            timeoutSeconds = 5L,
+        )
     }
 
     /**
