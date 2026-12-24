@@ -772,6 +772,9 @@ public abstract class SuperGattCallback extends BluetoothGattCallback {
         final int mgdlValue = Math.round(glucoseValue * (Applic.unit == 1 ? mgdLmult : 1.0f));
         dowithglucose(resolvedSensorSerial, mgdlValue, glucoseValue, rate, 0, timmsec,
                 sensorStartMs, Notify.glucosetimeout, sensorgen, reading);
+        // Managed drivers publish only through here, so without this call nothing
+        // they read ever reached Health Connect.
+        exportExternalReadingToHealthConnect(resolvedSensorSerial);
     }
 
     private static float stockPrimaryValue(LiveReadingLanes reading) {
@@ -1123,6 +1126,10 @@ public abstract class SuperGattCallback extends BluetoothGattCallback {
         final Applic app = Applic.app;
         if (app == null)
             return;
+        // A reading mirrored from the watch reaches the phone only through here
+        // (pushToPeer false), with no live BLE callback on this device, so it also
+        // has to trigger the Health Connect export.
+        if (!pushToPeer) exportExternalReadingToHealthConnect(SerialNumber);
         final boolean shouldBroadcastMinuteUpdate = tim > nexttime;
         final boolean outboundApiEnabled = OutboundApiSettings.isEnabled(app);
         // Credentials and the pending queue live on the phone, so the watch never sends.
@@ -1310,8 +1317,66 @@ public abstract class SuperGattCallback extends BluetoothGattCallback {
     protected final void completeManagedLiveReading(long timestampMs) {
         markLocalReadingAccepted(timestampMs);
         charcha[0] = timestampMs;
-        exportToHealthConnect();
+        // The Health Connect export is triggered in processExternalCurrentReading,
+        // where every managed driver publishes; exporting here too would queue it twice.
         SensorBluetooth.othersworking(this, timestampMs);
+    }
+
+    /**
+     * Health Connect export for a reading published outside the classic BLE callback
+     * (processExternalCurrentReading or a reading mirrored from the watch). The driver's
+     * own callback is used when one is registered, which keeps its nativeSensorPtr()
+     * override and the export ownership; otherwise (virtual source, watch shell) the
+     * record is looked up by sensor name.
+     */
+    private static void exportExternalReadingToHealthConnect(String sensorSerial) {
+        try {
+            if (isWearable || Build.VERSION.SDK_INT < 28 || !Natives.gethealthConnect()) return;
+            if (sensorSerial == null || sensorSerial.isEmpty()) return;
+            if (!exportsAsMainSensor(sensorSerial)) return;
+            synchronized (HEALTH_OWNER_LOCK) {
+                for (SuperGattCallback cb : SensorBluetooth.gattcallbacks) {
+                    if (cb == null || cb.SerialNumber == null
+                            || !SensorIdentity.matches(cb.SerialNumber, sensorSerial)) continue;
+                    cb.exportToHealthConnect();
+                    return;
+                }
+            }
+            final long sensorptr = resolveSensorPtrByName(sensorSerial);
+            var health = HealthConnectAccess.get();
+            if (sensorptr != 0L && health != null) health.writeAll(sensorptr, sensorSerial);
+        } catch (Throwable t) {
+            Log.stack(LOG_ID, "exportExternalReadingToHealthConnect", t);
+        }
+    }
+
+    /** Same fail-open default as dowithglucose: only a known, different main sensor blocks. */
+    private static boolean exportsAsMainSensor(String sensorSerial) {
+        try {
+            final String main = SensorIdentity.resolveLiveMainSensor(sensorSerial);
+            if (main != null && !main.isEmpty()) return SensorIdentity.matches(sensorSerial, main);
+        } catch (Throwable ignored) {
+            // unresolved: let the reading through
+        }
+        return true;
+    }
+
+    private static long resolveSensorPtrByName(String sensorSerial) {
+        long sensorptr = 0L;
+        try {
+            sensorptr = Natives.str2sensorptr(sensorSerial);
+        } catch (Throwable ignored) {
+            sensorptr = 0L;
+        }
+        if (sensorptr == 0L) {
+            try {
+                final long dataptr = Natives.getdataptr(sensorSerial);
+                if (dataptr != 0L) sensorptr = Natives.getsensorptr(dataptr);
+            } catch (Throwable ignored) {
+                sensorptr = 0L;
+            }
+        }
+        return sensorptr;
     }
 
     protected void handleGlucoseResult(long res, long timmsec) {
