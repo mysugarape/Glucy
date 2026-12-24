@@ -1,0 +1,33 @@
+name: Fix AutoSwitch imports (temp)
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  fix:
+    if: "!contains(github.event.head_commit.message, '[fix-imports]')"
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Add launch import
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('Common/src/main/java/tk/glucodata/AutoSwitchDiag.kt')
+          s = p.read_text()
+          if 'import kotlinx.coroutines.launch' not in s:
+              s = s.replace('import android.content.Context\n', 'import android.content.Context\nimport kotlinx.coroutines.launch\n', 1)
+          p.write_text(s)
+          p = Path('Common/src/main/java/tk/glucodata/SensorOwnershipRuntime.kt')
+          s = p.read_text()
+          if 'import kotlinx.coroutines.launch' not in s:
+              s = s.replace('import java.nio.ByteBuffer\n', 'import java.nio.ByteBuffer\nimport kotlinx.coroutines.launch\n', 1)
+          p.write_text(s)
+          PY
+          rm .github/workflows/fix-autoswitch-imports.yml
+          git config user.name "Freebuff"
+          git config user.email "freebuff@users.noreply.github.com"
+          git add -A
+          git commit -m "Fix: Coroutine-Import für AutoSwitch-Diagnose [fix-imports]"
+          git push
