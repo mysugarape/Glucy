@@ -1,0 +1,26 @@
+name: Round 3 fix 1
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/round3-fix1.yml'
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Apply quick tile fix
+        run: |
+          curl -fsSL https://glucy-ziffernblatt-vorschlaege-vq1cja-preview.freebuff.site/fix1.patch.gz -o /tmp/fix1.patch.gz
+          gzip -dc /tmp/fix1.patch.gz > /tmp/fix1.patch
+          git apply --whitespace=nowarn /tmp/fix1.patch
+          git rm -f .github/workflows/round3-fix1.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Fix: QuickTileService Column ohne setVerticalAlignment"
+          git push
