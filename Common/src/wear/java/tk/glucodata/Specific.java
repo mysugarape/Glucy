@@ -69,15 +69,8 @@ static void registerBridges() {
     tk.glucodata.ui.ComposeHostAccess.register(tk.glucodata.ui.WearComposeHost.INSTANCE);
     CalibrationAccess.register(SyncedWearCalibrationProvider.INSTANCE);
     tk.glucodata.ui.AlarmActivityAccess.register(tk.glucodata.ui.WearAlarmActivityHost.INSTANCE);
-    // start() calls this again; build each instance once.
-    if (!ComplicationConfigAccess.isRegistered())
-        ComplicationConfigAccess.register(new tk.glucodata.glucosecomplication.WearColorConfig());
     GlucoseValueRefreshAccess.register(tk.glucodata.glucosecomplication.WearGlucoseValueRefresh.INSTANCE);
     OngoingNotificationAccess.register(WearOngoingActivity.INSTANCE);
-    if (!FloatingConfigScreenAccess.isRegistered())
-        FloatingConfigScreenAccess.register(new WearFloatingConfig());
-    if (!SetColorsScreenAccess.isRegistered())
-        SetColorsScreenAccess.register(new tk.glucodata.settings.WearSetColors());
     GlucoseAlarmsAccess.register(new tk.glucodata.GlucoseAlarmsAccess.Factory() {
         @Override
         public tk.glucodata.GlucoseAlarmHandler create(android.app.Application application) {

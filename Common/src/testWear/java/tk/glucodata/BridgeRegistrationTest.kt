@@ -20,13 +20,15 @@ class BridgeRegistrationTest {
         assertTrue("ComposeHostAccess", tk.glucodata.ui.ComposeHostAccess.isRegistered())
         assertTrue("CalibrationAccess", CalibrationAccess.isRegistered())
         assertTrue("AlarmActivityAccess", tk.glucodata.ui.AlarmActivityAccess.isRegistered())
-        assertTrue("ComplicationConfigAccess", ComplicationConfigAccess.isRegistered())
+        assertFalse("ComplicationConfigAccess", ComplicationConfigAccess.isRegistered())
         assertTrue("GlucoseValueRefreshAccess", GlucoseValueRefreshAccess.isRegistered())
         assertTrue("OngoingNotificationAccess", OngoingNotificationAccess.isRegistered())
-        assertTrue("FloatingConfigScreenAccess", FloatingConfigScreenAccess.isRegistered())
-        assertTrue("SetColorsScreenAccess", SetColorsScreenAccess.isRegistered())
+        assertFalse("FloatingConfigScreenAccess", FloatingConfigScreenAccess.isRegistered())
+        assertFalse("SetColorsScreenAccess", SetColorsScreenAccess.isRegistered())
         assertTrue("GlucoseAlarmsAccess", GlucoseAlarmsAccess.isRegistered())
         // The phone-only legacy screens are absent, not a silent no-op (plan P2).
+        // Colour/float/complication legacy View screens were removed in stage 4;
+        // colours come from the phone and complication defaults live in WearComplicationValue.
         assertFalse("LegacyScreensAccess", LegacyScreensAccess.isRegistered())
         assertFalse("BluetoothMeterAccess", BluetoothMeterAccess.isRegistered())
         assertFalse("NovoPenAccess", NovoPenAccess.isRegistered())

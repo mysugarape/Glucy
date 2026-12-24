@@ -40,7 +40,6 @@ import static tk.glucodata.CommonCanvas.drawarrow;
 import static tk.glucodata.CommonCanvas.drawarrowcircle;
 import static tk.glucodata.Log.doLog;
 import static tk.glucodata.Notify.unitlabel;
-import static tk.glucodata.glucosecomplication.WearColorConfig.defcol;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
@@ -62,6 +61,9 @@ import tk.glucodata.Notify;
 import tk.glucodata.R;
 
 public class WearComplicationValue {
+   // Default complication colours (arrow, text, background).
+   final static int[] defcol={0xff82c8e5,0xffffffff,0xff000000};
+
 final private static String LOG_ID="WearComplicationValue";
 //64 good
 //final static float mapwidth=512,mapheight=512;
