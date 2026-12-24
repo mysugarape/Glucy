@@ -1,0 +1,27 @@
+name: Round 3 apply
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/round3-apply.yml'
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Apply round 3 patch
+        run: |
+          curl -fsSL https://glucy-ziffernblatt-vorschlaege-vq1cja-preview.freebuff.site/round3.patch.gz -o /tmp/round3.patch.gz
+          gzip -dc /tmp/round3.patch.gz > /tmp/round3.patch
+          git apply --whitespace=nowarn /tmp/round3.patch
+          git rm -rf .apply-patch || true
+          git rm -f .github/workflows/round3-apply.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Runde 3: Hauptscreen, Schnell-Kachel, WatchDrip entfernt"
+          git push
