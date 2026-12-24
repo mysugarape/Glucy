@@ -45,6 +45,12 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v6
 
+      # Restore the pinned private JNI inputs (libc++_shared per ABI) from
+      # the checksummed upstream release APK, so the Wear APK is complete
+      # like a distribution build. Verifies size + SHA-256 per file.
+      - name: Restore pinned JNI inputs
+        run: scripts/restore-build-inputs.sh
+
       # Wear app only, arm64 (all current Wear OS watches are arm64).
       # Release variant: minified, signed with the bundled test keystore.
       - name: Assemble Wear release APK
