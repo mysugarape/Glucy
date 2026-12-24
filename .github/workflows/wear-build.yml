@@ -2,8 +2,9 @@
 #
 # The upstream workflows (signed-build, nightly, release, dev-build) are gated
 # to the upstream repo IDs and the production-signing secrets, so they never
-# run here. This workflow is fork-local: Wear app only, no phone build, no
-# production signing. It uses the bundled test keystore (Common/everyone.keystore),
+# run here. This workflow is fork-local: Wear app plus a phone release compile check
+# (the phone APK is not uploaded or released), no production signing. It uses the
+# bundled test keystore (Common/everyone.keystore),
 # so the APK installs and updates for testing; it is not a store release.
 #
 # Every green run uploads the APK as a workflow artifact and publishes a
@@ -62,6 +63,15 @@ jobs:
       - name: Run Wear unit tests
         run: >-
           ./gradlew :Common:testWearDebugUnitTest
+          --stacktrace
+
+      # The watch journal bridge calls phone journal code. Compile the phone release APK
+      # so the watch build also proves the mobile side still builds. The phone APK is
+      # not uploaded and not published.
+      - name: Assemble phone release APK (compile check, not published)
+        run: >
+          ./gradlew :Common:assembleMobileRelease
+          -PjuglucoAbi=arm64-v8a
           --stacktrace
 
       - name: Sum Wear unit tests
