@@ -42,11 +42,11 @@ object WearJournalExtras {
         runCatching { prefs()?.edit()?.putString(KEY_TEMPLATES, text)?.apply() }
     }
 
-    fun favourites(): Set<Long> =
+    fun favouritePresets(): Set<Long> =
         prefs()?.getStringSet(KEY_FAVOURITES, emptySet()).orEmpty().mapNotNull { it.toLongOrNull() }.toSet()
 
-    fun toggleFavourite(presetId: Long) {
-        val next = favourites().toMutableSet()
+    fun toggleFavouritePreset(presetId: Long) {
+        val next = favouritePresets().toMutableSet()
         if (!next.add(presetId)) next.remove(presetId)
         runCatching { prefs()?.edit()?.putStringSet(KEY_FAVOURITES, next.map { it.toString() }.toSet())?.apply() }
     }
