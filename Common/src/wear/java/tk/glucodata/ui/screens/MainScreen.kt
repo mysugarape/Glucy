@@ -186,7 +186,7 @@ fun MainScreen(
     val storeSnapshot by WearGlucoseStore.snapshot.collectAsState()
     val isMmol = storeSnapshot.isMmol
     val viewMode = storeSnapshot.viewMode
-    val recent = remember(storeSnapshot) { WearGlucoseStore.recent(count = 6) }
+    val recent = remember(storeSnapshot) { WearGlucoseStore.recent(count = 4) }
     val newestReading = recent.firstOrNull()
     val deltaContext = LocalContext.current
     val deltaSettings = remember(deltaContext) { tk.glucodata.settings.DisplayDeltaSettings(deltaContext) }
@@ -274,7 +274,7 @@ fun MainScreen(
                     )
                     Column(Modifier.padding(horizontal = 15.dp)) {
                         if (newestReading != null && status.isFresh) {
-                            HudHeroCard(
+                            HudHeroDial(
                                 point = newestReading,
                                 isMmol = isMmol,
                                 viewMode = viewMode,
@@ -426,11 +426,13 @@ private fun Modifier.hudGlass(shape: RoundedCornerShape, top: Color, bottom: Col
         )
 
 /**
- * Hero card: state badge, huge value with trend arrow, delta pill, second
- * lane when the sensor shows two, and the signature range rail.
+ * Hero dial: the current value sits in the middle of a circular target gauge.
+ * The green arc is the target range, the tick marks are its limits, and the
+ * glowing dot is the current value. The round glass body replaces the old
+ * rectangular hero card; tapping the value still calibrates.
  */
 @Composable
-private fun HudHeroCard(
+private fun HudHeroDial(
     point: GlucosePoint,
     isMmol: Boolean,
     viewMode: Int,
@@ -463,156 +465,245 @@ private fun HudHeroCard(
     }
     val low = remember { runCatching { Natives.targetlow() }.getOrDefault(Float.NaN) }
     val high = remember { runCatching { Natives.targethigh() }.getOrDefault(Float.NaN) }
+    val hasTarget = low.isFinite() && high.isFinite() && high > low
     val stateLabel = when {
-        !low.isFinite() || !high.isFinite() -> ""
+        !hasTarget -> ""
         primaryValue > high -> stringResource(R.string.high_range)
         primaryValue < low -> stringResource(R.string.low_range)
         else -> stringResource(R.string.in_range)
     }
-    val shape = RoundedCornerShape(28.dp)
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .hudGlass(shape, HudHeroTop, Cockpit.Surface)
-            .drawBehind {
-                val c = Offset(size.width / 2f, size.height * 0.36f)
-                val r = size.width * 0.72f
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(valueColor.copy(alpha = 0.30f), Color.Transparent),
-                        center = c,
-                        radius = r,
-                    ),
-                    radius = r,
-                    center = c,
-                )
-            }
-            .padding(horizontal = 14.dp, vertical = 9.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+    val secondLane = dvs.secondaryStr ?: dvs.tertiaryStr
+
+    Box(
+        modifier = modifier.fillMaxWidth().height(176.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            if (stateLabel.isNotEmpty()) {
-                Row(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(valueColor.copy(alpha = 0.15f))
-                        .padding(horizontal = 8.dp, vertical = 3.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(
-                        Modifier
-                            .size(5.dp)
-                            .clip(CircleShape)
-                            .background(valueColor),
-                    )
-                    Text(
-                        text = stateLabel.uppercase(),
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontSize = 9.sp,
-                            lineHeight = 10.sp,
-                            letterSpacing = 1.1.sp,
-                            fontWeight = FontWeight.SemiBold,
-                        ),
-                        color = valueColor,
-                        maxLines = 1,
-                        modifier = Modifier.padding(start = 5.dp),
+        Canvas(Modifier.size(172.dp)) {
+            val c = center
+            val outer = size.minDimension / 2f
+            // One state-tinted halo behind the glass body.
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(valueColor.copy(alpha = 0.26f), Color.Transparent),
+                    center = c,
+                    radius = outer * 1.06f,
+                ),
+                radius = outer * 1.06f,
+                center = c,
+            )
+            val bodyR = outer * 0.95f
+            drawCircle(
+                brush = Brush.verticalGradient(
+                    listOf(HudHeroTop, HudCardTop, HudCardBottom),
+                    startY = 0f,
+                    endY = size.height,
+                ),
+                radius = bodyR,
+                center = c,
+            )
+            drawCircle(
+                color = Color.White.copy(alpha = 0.17f),
+                radius = bodyR,
+                center = c,
+                style = Stroke(1.dp.toPx(), cap = StrokeCap.Round),
+            )
+            drawCircle(
+                color = Color.White.copy(alpha = 0.055f),
+                radius = bodyR * 0.88f,
+                center = c,
+                style = Stroke(1.dp.toPx(), cap = StrokeCap.Round),
+            )
+            val ringR = outer * 0.80f
+            val stroke = 6.dp.toPx()
+            val startAngle = 135f
+            val sweepAngle = 270f
+            val arcTopLeft = Offset(c.x - ringR, c.y - ringR)
+            val arcSize = Size(ringR * 2f, ringR * 2f)
+            drawArc(
+                color = Cockpit.SurfaceHigh,
+                startAngle = startAngle,
+                sweepAngle = sweepAngle,
+                useCenter = false,
+                topLeft = arcTopLeft,
+                size = arcSize,
+                style = Stroke(stroke, cap = StrokeCap.Round),
+            )
+            if (hasTarget) {
+                val span = high - low
+                val scaleMin = low - span * 0.45f
+                val scaleMax = high + span * 0.55f
+                val total = (scaleMax - scaleMin).takeIf { it > 0f } ?: 1f
+                fun fraction(v: Float): Float = ((v - scaleMin) / total).coerceIn(0f, 1f)
+                val lowF = fraction(low)
+                val highF = fraction(high)
+                val valueF = fraction(primaryValue)
+                val targetStart = startAngle + sweepAngle * lowF
+                val targetSweep = sweepAngle * (highF - lowF)
+                // Soft green bloom, then the crisp target band.
+                drawArc(
+                    color = Cockpit.InRange.copy(alpha = 0.30f),
+                    startAngle = targetStart,
+                    sweepAngle = targetSweep,
+                    useCenter = false,
+                    topLeft = arcTopLeft,
+                    size = arcSize,
+                    style = Stroke(stroke * 1.75f, cap = StrokeCap.Round),
+                )
+                drawArc(
+                    color = Cockpit.InRange,
+                    startAngle = targetStart,
+                    sweepAngle = targetSweep,
+                    useCenter = false,
+                    topLeft = arcTopLeft,
+                    size = arcSize,
+                    style = Stroke(stroke, cap = StrokeCap.Round),
+                )
+                fun polar(angleDeg: Float, radius: Float): Offset {
+                    val rad = Math.toRadians(angleDeg.toDouble())
+                    return Offset(
+                        c.x + radius * kotlin.math.cos(rad).toFloat(),
+                        c.y + radius * kotlin.math.sin(rad).toFloat(),
                     )
                 }
+                fun limitTick(angleDeg: Float) {
+                    drawLine(
+                        color = Color.White.copy(alpha = 0.58f),
+                        start = polar(angleDeg, ringR - stroke * 1.2f),
+                        end = polar(angleDeg, ringR + stroke * 1.2f),
+                        strokeWidth = 1.4.dp.toPx(),
+                        cap = StrokeCap.Round,
+                    )
+                }
+                limitTick(targetStart)
+                limitTick(targetStart + targetSweep)
+                val marker = polar(startAngle + sweepAngle * valueF, ringR)
+                drawCircle(color = valueColor.copy(alpha = 0.28f), radius = 10.dp.toPx(), center = marker)
+                drawCircle(color = valueColor, radius = 5.8.dp.toPx(), center = marker)
+                drawCircle(color = Color.White, radius = 2.2.dp.toPx(), center = marker)
             }
-            Spacer(Modifier.weight(1f))
-            Text(
-                text = ageText,
-                style = MaterialTheme.typography.labelSmall,
-                color = Cockpit.TextMuted,
-                maxLines = 1,
-            )
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = dvs.primaryStr,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(18.dp))
-                    .clickable(onClick = onClick)
-                    .padding(horizontal = 6.dp)
-                    .heightIn(min = 56.dp),
-                fontFamily = PlexDataCondensed,
-                fontWeight = FontWeight.Bold,
-                fontSize = 68.sp,
-                lineHeight = 72.sp,
-                color = valueColor,
-                maxLines = 1,
-            )
-            TrendArrowCanvas(
-                velocity = velocity,
-                pulseKey = point.timestamp,
-                modifier = Modifier.size(38.dp).padding(start = 2.dp),
-                color = valueColor,
-            )
-        }
-        val secondLane = dvs.secondaryStr ?: dvs.tertiaryStr
-        if (deltaText.isNotEmpty() || secondLane != null) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (deltaText.isNotEmpty()) {
+
+        // Content stays inside the inner disc of the dial.
+        Column(
+            modifier = Modifier.width(122.dp).padding(top = 2.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (stateLabel.isNotEmpty()) {
                     Row(
                         modifier = Modifier
                             .clip(RoundedCornerShape(999.dp))
-                            .background(Cockpit.PrimaryContainer.copy(alpha = 0.55f))
-                            .padding(horizontal = 9.dp, vertical = 3.dp),
+                            .background(valueColor.copy(alpha = 0.15f))
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(
-                            text = "Δ",
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                            color = Cockpit.Primary,
-                            maxLines = 1,
+                        Box(
+                            Modifier.size(4.dp).clip(CircleShape).background(valueColor),
                         )
                         Text(
-                            text = deltaText,
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                            color = Cockpit.TextPrimary,
+                            text = stateLabel.uppercase(),
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = 7.5.sp,
+                                lineHeight = 8.sp,
+                                letterSpacing = 0.8.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            ),
+                            color = valueColor,
                             maxLines = 1,
                             modifier = Modifier.padding(start = 3.dp),
                         )
                     }
                 }
-                if (secondLane != null) {
-                    Text(
-                        text = secondLane,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = Cockpit.TextSecondary,
-                        maxLines = 1,
-                        modifier = Modifier.padding(start = if (deltaText.isNotEmpty()) 7.dp else 0.dp),
-                    )
+                Spacer(Modifier.weight(1f))
+                Text(
+                    text = ageText,
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.5.sp, lineHeight = 9.sp),
+                    color = Cockpit.TextMuted,
+                    maxLines = 1,
+                )
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = dvs.primaryStr,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(14.dp))
+                        .clickable(onClick = onClick)
+                        .padding(horizontal = 2.dp),
+                    fontFamily = PlexDataCondensed,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = if (secondLane != null) 40.sp else 52.sp,
+                    lineHeight = if (secondLane != null) 44.sp else 56.sp,
+                    color = valueColor,
+                    maxLines = 1,
+                )
+                TrendArrowCanvas(
+                    velocity = velocity,
+                    pulseKey = point.timestamp,
+                    modifier = Modifier.size(29.dp),
+                    color = valueColor,
+                )
+            }
+            if (deltaText.isNotEmpty() || secondLane != null) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (deltaText.isNotEmpty()) {
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(Cockpit.PrimaryContainer.copy(alpha = 0.55f))
+                                .padding(horizontal = 7.dp, vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "Δ",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold, fontSize = 8.sp),
+                                color = Cockpit.Primary,
+                                maxLines = 1,
+                            )
+                            Text(
+                                text = deltaText,
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold, fontSize = 8.5.sp),
+                                color = Cockpit.TextPrimary,
+                                maxLines = 1,
+                                modifier = Modifier.padding(start = 2.dp),
+                            )
+                        }
+                    }
+                    if (secondLane != null) {
+                        Text(
+                            text = secondLane,
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                            color = Cockpit.TextSecondary,
+                            maxLines = 1,
+                            modifier = Modifier.padding(start = if (deltaText.isNotEmpty()) 5.dp else 0.dp),
+                        )
+                    }
                 }
             }
         }
-        HudRangeRail(
-            value = primaryValue,
-            low = low,
-            high = high,
-            valueColor = valueColor,
-            modifier = Modifier.padding(top = 8.dp),
-        )
-        if (low.isFinite() && high.isFinite() && high > low) {
+
+        if (hasTarget) {
             Row(
-                Modifier.fillMaxWidth().padding(top = 3.dp),
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp).width(124.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     text = formatWearGlucose(low, isMmol),
                     fontFamily = PlexDataCondensed,
                     fontWeight = FontWeight.Medium,
-                    fontSize = 10.sp,
-                    color = Cockpit.TextMuted,
+                    fontSize = 9.sp,
+                    color = Cockpit.TextSecondary,
                     maxLines = 1,
                 )
                 Spacer(Modifier.weight(1f))
                 Text(
                     text = stringResource(R.string.target_short_title).uppercase(),
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontSize = 8.sp,
-                        lineHeight = 9.sp,
-                        letterSpacing = 1.5.sp,
+                        fontSize = 7.sp,
+                        lineHeight = 8.sp,
+                        letterSpacing = 1.2.sp,
                     ),
                     color = Cockpit.TextMuted,
                     maxLines = 1,
@@ -622,8 +713,8 @@ private fun HudHeroCard(
                     text = formatWearGlucose(high, isMmol),
                     fontFamily = PlexDataCondensed,
                     fontWeight = FontWeight.Medium,
-                    fontSize = 10.sp,
-                    color = Cockpit.TextMuted,
+                    fontSize = 9.sp,
+                    color = Cockpit.TextSecondary,
                     maxLines = 1,
                 )
             }
@@ -632,53 +723,10 @@ private fun HudHeroCard(
 }
 
 /**
- * The signature range rail: a thin track, the target band in green, tick marks
- * at the limits and a glowing marker on the current value. Values beyond the
- * drawn scale pin to the nearest end.
+ * Rounded glass lens around the interactive chart. The bigger radius and the
+ * halo make it sit under the round hero dial instead of reading as a pasted-on
+ * rectangle; every existing gesture, the range chip and tap-to-calibrate stay.
  */
-@Composable
-private fun HudRangeRail(
-    value: Float,
-    low: Float,
-    high: Float,
-    valueColor: Color,
-    modifier: Modifier = Modifier,
-) {
-    if (!low.isFinite() || !high.isFinite() || high <= low) return
-    val span = high - low
-    val scaleMin = low - span * 0.85f
-    val scaleMax = high + span * 1.15f
-    Canvas(modifier.fillMaxWidth().height(16.dp)) {
-        val cy = size.height / 2f
-        val trackH = 6.dp.toPx()
-        val radius = CornerRadius(trackH / 2f, trackH / 2f)
-        drawRoundRect(
-            color = Cockpit.SurfaceHigh,
-            topLeft = Offset(0f, cy - trackH / 2f),
-            size = Size(size.width, trackH),
-            cornerRadius = radius,
-        )
-        fun xOf(v: Float): Float =
-            ((v - scaleMin) / (scaleMax - scaleMin)).coerceIn(0f, 1f) * size.width
-        val x1 = xOf(low)
-        val x2 = xOf(high)
-        drawRoundRect(
-            color = Cockpit.InRange.copy(alpha = 0.34f),
-            topLeft = Offset(x1, cy - trackH / 2f),
-            size = Size((x2 - x1).coerceAtLeast(2f), trackH),
-            cornerRadius = radius,
-        )
-        val tick = Color.White.copy(alpha = 0.38f)
-        drawLine(tick, Offset(x1, cy - trackH), Offset(x1, cy + trackH), 1.dp.toPx())
-        drawLine(tick, Offset(x2, cy - trackH), Offset(x2, cy + trackH), 1.dp.toPx())
-        val x = xOf(value)
-        drawCircle(color = valueColor.copy(alpha = 0.28f), radius = 8.dp.toPx(), center = Offset(x, cy))
-        drawCircle(color = valueColor, radius = 4.5.dp.toPx(), center = Offset(x, cy))
-        drawCircle(color = Color.White, radius = 2.dp.toPx(), center = Offset(x, cy))
-    }
-}
-
-/** Slim dark frame around the existing interactive chart; all gestures stay. */
 @Composable
 private fun HudChartCard(
     chartRangeIndex: Int,
@@ -687,12 +735,22 @@ private fun HudChartCard(
     onCalibrateReading: (GlucosePoint) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(22.dp)
+    val shape = RoundedCornerShape(30.dp)
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(110.dp)
-            .hudGlass(shape, HudCardTop, HudCardBottom),
+            .height(124.dp)
+            .drawBehind {
+                drawRoundRect(
+                    color = Color(0xFF8FC7FF).copy(alpha = 0.10f),
+                    topLeft = Offset(-5.dp.toPx(), -5.dp.toPx()),
+                    size = Size(size.width + 10.dp.toPx(), size.height + 10.dp.toPx()),
+                    cornerRadius = CornerRadius(35.dp.toPx(), 35.dp.toPx()),
+                    style = Stroke(1.dp.toPx()),
+                )
+            }
+            .hudGlass(shape, HudCardTop, HudCardBottom)
+            .padding(horizontal = 4.dp, vertical = 2.dp),
     ) {
         InteractiveWearChartPanel(
             initialRangeIndex = DEFAULT_DASHBOARD_RANGE_INDEX,

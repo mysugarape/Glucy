@@ -30,7 +30,7 @@ import tk.glucodata.tile.WearTileStyle
  * entry point (the Menu); they are not repeated here.
  */
 @Composable
-fun SettingsScreen() {
+fun SettingsScreen(onOpenQuickTile: () -> Unit = {}) {
     val context = LocalContext.current
     val deltaSettings = androidx.compose.runtime.remember(context) { tk.glucodata.settings.DisplayDeltaSettings(context) }
     val deltaState by deltaSettings.state.collectAsState(tk.glucodata.settings.DisplayDeltaSettings.State())
@@ -89,6 +89,14 @@ fun SettingsScreen() {
                     tileStyle = (tileStyle + 1) % WearTileStyle.COUNT
                     WearTileStyle.setStyle(context, tileStyle)
                 },
+                style = tk.glucodata.ui.CockpitButtonStyle.Secondary,
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
+            )
+        }
+        item {
+            tk.glucodata.ui.CockpitButton(
+                text = stringResource(R.string.quick_tile_settings_button),
+                onClick = onOpenQuickTile,
                 style = tk.glucodata.ui.CockpitButtonStyle.Secondary,
                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
             )

@@ -34,5 +34,21 @@
     <string name="wear_journal_derived_title">Journal: IOB / COB</string>
     <string name="wear_journal_iob">IOB %1$s</string>
     <string name="wear_journal_cob">COB %1$s</string>
+
+    <string name="quick_tile_tile_label">Schnell eintragen</string>
+    <string name="quick_tile_header">SCHNELL EINTRAGEN</string>
+    <string name="quick_tile_settings_button">Schnell-Kachel</string>
+    <string name="quick_tile_settings_title">Schnell-Kachel</string>
+    <string name="quick_tile_settings_hint">4 bis 6 feste Werte. Ein Tipp auf die Kachel trägt einen Wert ein.</string>
+    <string name="quick_tile_add_title">Festen Wert hinzufügen</string>
+    <string name="quick_tile_name">Name</string>
+    <string name="quick_tile_add">Hinzufügen</string>
+    <string name="quick_tile_insulin">Insulin</string>
+    <string name="quick_tile_carbs">KH</string>
+    <string name="quick_tile_added">Eingetragen: %1$s</string>
+    <string name="quick_tile_failed">Eintragen fehlgeschlagen</string>
+    <string name="quick_tile_min">Mindestens 4 Werte</string>
+    <string name="quick_tile_max">Höchstens 6 Werte</string>
+    <string name="quick_tile_delete">Löschen</string>
 </resources>
 

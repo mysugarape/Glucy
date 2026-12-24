@@ -25,7 +25,6 @@ object ExchangeToggles {
     const val ID_XDRIP_BROADCAST = "xdrip_broadcast"
     const val ID_GLUCODATA = "glucodata"
     const val ID_GADGETBRIDGE = "gadgetbridge"
-    const val ID_WATCHDRIP = "watchdrip"
     const val ID_XDRIP_WEBSERVER = "xdrip_webserver"
     const val ID_SEPARATE = "separate"
 
@@ -112,15 +111,6 @@ object ExchangeToggles {
                     // The dispatch path reads the static, not native, so both
                     // have to move or the switch appears to do nothing.
                     SuperGattCallback.doGadgetbridge = it
-                },
-            ),
-            Toggle(
-                ID_WATCHDRIP,
-                R.string.exchange_toggle_watchdrip,
-                { Natives.getwatchdrip() },
-                {
-                    Natives.setwatchdrip(it)
-                    SuperGattCallback.doWearInt = it
                 },
             ),
             Toggle(

@@ -122,4 +122,20 @@
     <string name="wear_tile_style_chart">Value with trace</string>
     <string name="wear_tile_style_value">Large value</string>
     <string name="wear_tile_style_iob">Value with IOB/COB</string>
+
+    <string name="quick_tile_tile_label">Quick add</string>
+    <string name="quick_tile_header">QUICK ADD</string>
+    <string name="quick_tile_settings_button">Quick-add tile</string>
+    <string name="quick_tile_settings_title">Quick-add tile</string>
+    <string name="quick_tile_settings_hint">4 to 6 fixed values. One tap on the tile logs one value.</string>
+    <string name="quick_tile_add_title">Add fixed value</string>
+    <string name="quick_tile_name">Name</string>
+    <string name="quick_tile_add">Add</string>
+    <string name="quick_tile_insulin">Insulin</string>
+    <string name="quick_tile_carbs">Carbs</string>
+    <string name="quick_tile_added">Added: %1$s</string>
+    <string name="quick_tile_failed">Could not add the value</string>
+    <string name="quick_tile_min">At least 4 values</string>
+    <string name="quick_tile_max">At most 6 values</string>
+    <string name="quick_tile_delete">Delete</string>
 </resources>

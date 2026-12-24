@@ -78,7 +78,6 @@ class WearToggleSyncTests {
             ExchangeToggles.ID_XDRIP_BROADCAST,
             ExchangeToggles.ID_GLUCODATA,
             ExchangeToggles.ID_GADGETBRIDGE,
-            ExchangeToggles.ID_WATCHDRIP,
             ExchangeToggles.ID_XDRIP_WEBSERVER,
             ExchangeToggles.ID_SEPARATE,
         ).forEach { assertTrue("missing $it", ids.contains(it)) }
