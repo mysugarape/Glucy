@@ -43,4 +43,10 @@ object HealthConnectAccess {
     /** Null on a flavour without Health Connect (the watch). */
     @JvmStatic
     fun get(): HealthConnect? = bridge
+
+    /** Exports without touching the live-export ownership, for a record found by name. */
+    @JvmStatic
+    fun writeAllDirect(sensorPtr: Long, sensorName: String) {
+        bridge?.writeAll(sensorPtr, sensorName)
+    }
 }

@@ -45,14 +45,14 @@ class HealthConnectManagedExportTests {
         assertTrue(helper.contains("!Natives.gethealthConnect()"))
         assertTrue(helper.contains("cb.exportToHealthConnect()"))
         assertTrue("the fallback must resolve the native record by sensor name", helper.contains("resolveSensorPtrByName(sensorSerial)"))
-        assertTrue(helper.contains("health.writeAll(sensorptr, sensorSerial)"))
+        assertTrue(helper.contains("HealthConnectAccess.writeAllDirect(sensorptr, sensorSerial)"))
     }
 
     @Test
     fun completeManagedLiveReadingDoesNotQueueTheExportASecondTime() {
         val callback = flattened("Common/src/main/java/tk/glucodata/SuperGattCallback.java")
         val complete = callback.substring(callback.indexOf("protected final void completeManagedLiveReading("))
-            .substringBefore("/** * Health Connect export for a reading")
+            .substringBefore("protected void handleGlucoseResult(")
         assertFalse(
             "processExternalCurrentReading already exports, so completing the live path must not export again",
             complete.contains("exportToHealthConnect()"),
