@@ -272,7 +272,6 @@ class QuickTileService : TileService() {
             .setWidth(expand())
             .setHeight(expand())
             .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
-            .setVerticalAlignment(LayoutElementBuilders.VERTICAL_ALIGN_TOP)
             .setModifiers(
                 ModifiersBuilders.Modifiers.Builder()
                     .setPadding(
