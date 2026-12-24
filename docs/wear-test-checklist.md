@@ -1,6 +1,13 @@
 # Test-Checkliste Uhr (Etappe 7/8)
 
-Kurz am Gerät prüfen. Die Handy-App von Glucy ist installiert und gekoppelt.
+Kurz am Gerät prüfen. Uhr-App und Handy-Begleit-APK aus demselben Prerelease sind installiert (gleicher Testschlüssel). In der Handy-App ist **Einstellungen → Uhren → Wear OS** eingeschaltet.
+
+## Werte über die Handy-App (Standard)
+
+- [ ] Sensor mit der Handy-App verbinden; dort kommen Werte an.
+- [ ] Uhr-App öffnen: Die Werte der Handy-App erscheinen auf der Uhr, ohne den Sensor mit der Uhr zu koppeln.
+- [ ] Sensor-Screen der Uhr zeigt **Companion** und „Handy hält den Sensor“ (nicht Standalone).
+- [ ] Status-Screen zeigt **Handy: Verbunden** und einen aktuellen letzten Sync.
 
 ## Wischen
 
