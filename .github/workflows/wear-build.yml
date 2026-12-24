@@ -2,12 +2,13 @@
 #
 # The upstream workflows (signed-build, nightly, release, dev-build) are gated
 # to the upstream repo IDs and the production-signing secrets, so they never
-# run here. This workflow is fork-local: Wear app plus a phone release compile check
-# (the phone APK is not uploaded or released), no production signing. It uses the
+# run here. This workflow is fork-local: Wear app plus a matching test-signed
+# phone companion APK (needed because the Wear Data Layer requires the same
+# signing certificate on both sides), no production signing. It uses the
 # bundled test keystore (Common/everyone.keystore),
-# so the APK installs and updates for testing; it is not a store release.
+# so the APKs install and update for testing; they are not store releases.
 #
-# Every green run uploads the APK as a workflow artifact and publishes a
+# Every green run uploads both APKs as workflow artifacts and publishes a
 # prerelease named wear-v<appVersion>-build<run number>-<short SHA> with a
 # short changelog and the watch test checklist in the release notes.
 name: Wear build
@@ -67,10 +68,13 @@ jobs:
           ./gradlew :Common:testWearDebugUnitTest
           --stacktrace
 
-      # The watch journal bridge calls phone journal code. Compile the phone release APK
-      # so the watch build also proves the mobile side still builds. The phone APK is
-      # not uploaded and not published.
-      - name: Assemble phone release APK (compile check, not published)
+      # The watch journal bridge calls phone journal code. Build the matching phone app
+      # with the same bundled test keystore: the Wear Data Layer only connects apps
+      # with the same package name AND signing certificate. The official Glucy phone
+      # APK uses a different key, so the test-signed Wear APK needs this companion APK
+      # to receive readings. It is attached to the Wear prerelease; no separate phone
+      # release is made.
+      - name: Assemble matching phone companion APK (test-signed)
         run: >
           ./gradlew :Common:assembleMobileRelease
           -PjugglucoAbi=arm64-v8a
@@ -99,6 +103,13 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      - uses: actions/upload-artifact@v7
+        with:
+          name: phone-companion-apk-${{ github.sha }}
+          path: Common/build/outputs/apk/mobile/release/*.apk
+          if-no-files-found: error
+          retention-days: 30
+
   release:
     name: Publish Wear prerelease
     needs: build
@@ -115,7 +126,23 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: wear-apk-${{ github.sha }}
-          path: dist
+          path: dist/wear
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: phone-companion-apk-${{ github.sha }}
+          path: dist/phone
+
+      - name: Collect release assets
+        run: |
+          set -euo pipefail
+          mkdir -p release-assets
+          cp dist/wear/*.apk release-assets/
+          version=$(sed -n "s/^ *appVersionName *= *'\(.*\)'.*/\1/p" Common/build.gradle)
+          phone=$(find dist/phone -maxdepth 1 -name '*.apk' | head -n 1)
+          test -n "$phone"
+          cp "$phone" "release-assets/JugglucoNG-${version}-phone-companion.apk"
+          ls -l release-assets
 
       - name: Build release notes
         env:
@@ -134,7 +161,14 @@ jobs:
             echo "Commit: $SHORT_SHA"
             echo "Run: $RUN_URL"
             echo
-            echo "Wear APK only (armeabi-v7a + arm64-v8a, test-signed). Not a store release."
+            echo "Two test-signed APKs. Not a store release."
+            echo
+            echo "- \`JugglucoNG-${version}-wear.apk\`: Wear app (armeabi-v7a + arm64-v8a)."
+            echo "- \`JugglucoNG-${version}-phone-companion.apk\`: matching phone app for testing."
+            echo
+            echo "The Wear Data Layer only connects apps with the same package name and signing certificate. The official Glucy phone APK is signed with a different key, so it cannot send readings to this test-signed Wear APK. Install the phone companion APK from this release, then switch on **Settings → Watches → Wear OS** in the phone app. Uninstall the official Glucy phone app first if it is installed (same package name, different key); back up your data before that."
+            echo
+            echo "The sensor stays connected to the phone app. The watch receives the readings through the phone (Companion mode). Direct sensor on the watch stays optional."
             echo
             echo "## Changes"
             echo
@@ -147,6 +181,8 @@ jobs:
             echo
             echo "## Watch test checklist"
             echo
+            echo "- [ ] Watch and phone use the test-signed pair from this prerelease; phone app has Settings → Watches → Wear OS switched on"
+            echo "- [ ] Watch shows the phone readings while the sensor is connected to the phone (Companion mode)"
             echo "- [ ] Back-swipe returns to the previous screen on every page"
             echo "- [ ] Widgets and tile update with fresh values"
             echo "- [ ] Sync with the phone app works (readings, journal, alerts)"
@@ -163,9 +199,9 @@ jobs:
           if gh release view "$TAG" >/dev/null 2>&1; then
             echo "Release $TAG exists; updating notes and asset."
             gh release edit "$TAG" --notes-file release-notes.md
-            gh release upload "$TAG" dist/*.apk --clobber
+            gh release upload "$TAG" release-assets/*.apk --clobber
           else
-            gh release create "$TAG" dist/*.apk \
+            gh release create "$TAG" release-assets/*.apk \
               --title "$TAG" \
               --notes-file release-notes.md \
               --prerelease \
