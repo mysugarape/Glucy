@@ -23,7 +23,7 @@ jobs:
       - name: Compile and capture errors
         run: |
           set +e
-          ./gradlew :Common:compileWearReleaseKotlin -PjuglucoAbi=arm64-v8a --console=plain > /tmp/gradle.log 2>&1
+          ./gradlew :Common:compileWearReleaseKotlin -PjugglucoAbi=arm64-v8a --console=plain > /tmp/gradle.log 2>&1
           rc=$?
           {
             echo "exit=$rc"
