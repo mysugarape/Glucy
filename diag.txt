@@ -1,0 +1,60 @@
+exit=1
+68:e: file:///home/runner/work/Glucy/Glucy/Common/src/wear/java/tk/glucodata/ui/theme/WearTheme.kt:87:5 No parameter with name 'surface' found.
+69:e: file:///home/runner/work/Glucy/Glucy/Common/src/wear/java/tk/glucodata/ui/theme/WearTheme.kt:89:5 No parameter with name 'surfaceVariant' found.
+70:e: file:///home/runner/work/Glucy/Glucy/Common/src/wear/java/tk/glucodata/ui/theme/WearTheme.kt:94:5 No parameter with name 'surfaceContainerHighest' found.
+71:e: file:///home/runner/work/Glucy/Glucy/Common/src/wear/java/tk/glucodata/ui/theme/WearTheme.kt:101:5 No parameter with name 'scrim' found.
+72-
+73:> Task :Common:compileWearReleaseKotlin FAILED
+74-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1798074591273.json
+75-
+76-[Incubating] Problems report is available at: file:///home/runner/work/Glucy/Glucy/build/reports/problems/problems-report.html
+--
+80:* What went wrong:
+81-Execution failed for task ':Common:compileWearReleaseKotlin' (registered by plugin 'com.android.internal.application').
+82-> A failure occurred while executing org.jetbrains.kotlin.compilerRunner.btapi.BuildToolsApiCompilationWork
+83-   > Compilation error. See log for more details
+--
+97:BUILD FAILED in 1m 31s
+98-13 actionable tasks: 10 executed, 3 from cache
+99-Configuration cache entry stored.
+--- tail ---
+/home/runner/work/Glucy/Glucy/Common/src/wear/res/values-de/html.xml:4:0: Multiple substitutions specified in non-positional format of string resource string/staticnum. Did you mean to add the formatted="false" attribute?
+/home/runner/work/Glucy/Glucy/Common/src/wear/res/values-uk/html.xml:3:0: Multiple substitutions specified in non-positional format of string resource string/staticnum. Did you mean to add the formatted="false" attribute?
+/home/runner/work/Glucy/Glucy/Common/src/wear/res/values-es/html.xml:22:0: Multiple substitutions specified in non-positional format of string resource string/nearbypermission. Did you mean to add the formatted="false" attribute?
+/home/runner/work/Glucy/Glucy/Common/src/wear/res/values-pl/html.xml:17:0: Multiple substitutions specified in non-positional format of string resource string/nearbypermission. Did you mean to add the formatted="false" attribute?
+
+> Task :Common:dataBindingGenBaseClassesWearRelease FROM-CACHE
+> Task :Common:kspWearReleaseKotlin
+> Task :Common:compileWearReleaseKotlin
+e: file:///home/runner/work/Glucy/Glucy/Common/src/wear/java/tk/glucodata/ui/theme/WearTheme.kt:87:5 No parameter with name 'surface' found.
+e: file:///home/runner/work/Glucy/Glucy/Common/src/wear/java/tk/glucodata/ui/theme/WearTheme.kt:89:5 No parameter with name 'surfaceVariant' found.
+e: file:///home/runner/work/Glucy/Glucy/Common/src/wear/java/tk/glucodata/ui/theme/WearTheme.kt:94:5 No parameter with name 'surfaceContainerHighest' found.
+e: file:///home/runner/work/Glucy/Glucy/Common/src/wear/java/tk/glucodata/ui/theme/WearTheme.kt:101:5 No parameter with name 'scrim' found.
+
+> Task :Common:compileWearReleaseKotlin FAILED
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1798074591273.json
+
+[Incubating] Problems report is available at: file:///home/runner/work/Glucy/Glucy/build/reports/problems/problems-report.html
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':Common:compileWearReleaseKotlin' (registered by plugin 'com.android.internal.application').
+> A failure occurred while executing org.jetbrains.kotlin.compilerRunner.btapi.BuildToolsApiCompilationWork
+   > Compilation error. See log for more details
+
+* Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights from a Build Scan (powered by Develocity).
+> Get more help at https://help.gradle.org.
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.8.0/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD FAILED in 1m 31s
+13 actionable tasks: 10 executed, 3 from cache
+Configuration cache entry stored.
