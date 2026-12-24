@@ -313,7 +313,7 @@ fun MainScreen(
 @Composable
 private fun CockpitViewport(
     snap: CurrentDisplaySource.Snapshot?,
-    status: DisplayDataState,
+    status: DisplayDataState.Status,
     newestReading: GlucosePoint?,
     isMmol: Boolean,
     viewMode: Int,
