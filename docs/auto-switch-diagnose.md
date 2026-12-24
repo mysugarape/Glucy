@@ -75,4 +75,4 @@ Vordergrunddienst. Diese bleiben.
    gelöscht werden.
 
 Stand: Bestätigung, Heartbeat, Weckalarm und Diagnose sind eingebaut; der
-Gerätetest durch Dev steht aus.
+Gerätetest durch Dev steht aus. Buildstand: 2026-12-24.
