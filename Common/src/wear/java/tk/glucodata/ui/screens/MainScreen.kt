@@ -1,7 +1,9 @@
 package tk.glucodata.ui.screens
 
 import android.text.format.DateFormat
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,13 +12,15 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -30,14 +34,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -45,11 +55,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.items
+import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.TimeText
 import java.util.Date
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import tk.glucodata.CurrentDisplaySource
@@ -59,20 +71,25 @@ import tk.glucodata.Natives
 import tk.glucodata.NotificationHistorySource
 import tk.glucodata.NotificationMultiSensorSource
 import tk.glucodata.R
-import tk.glucodata.TrendAccess
 import tk.glucodata.UiRefreshBus
 import tk.glucodata.WearJournalSync
 import tk.glucodata.data.journal.WearJournalIobDisplay
 import tk.glucodata.sensorReadingAge
-import tk.glucodata.ui.WearGlucoseStore
-import tk.glucodata.ui.CockpitButton
 import tk.glucodata.ui.CockpitListItem
+import tk.glucodata.ui.WearGlucoseStore
+import tk.glucodata.ui.components.TrendArrowCanvas
 import tk.glucodata.ui.symbols.Symbols
 import tk.glucodata.ui.theme.Cockpit
 import tk.glucodata.ui.theme.PlexDataCondensed
-import tk.glucodata.ui.components.TrendArrowCanvas
 
 private const val TICK_MS = 30_000L
+
+// Cockpit HUD surfaces (see docs/wear-main-screen-hud.md).
+private val HudHeroTop = Color(0xFF1A2638)
+private val HudCardTop = Color(0xFF0C1522)
+private val HudCardBottom = Color(0xFF070D16)
+private val HudGroundTop = Color(0xFF101B2D)
+private val HudGroundBottom = Color(0xFF05080E)
 
 // Resolved for the selection's primary, not for whatever native calls current:
 // with two sensors syncing the latter changed with every chunk.
@@ -132,15 +149,12 @@ internal fun trendArrow(rate: Float): String = runCatching {
 }.getOrDefault("")
 
 /**
- * Cockpit main screen (concept A).
+ * Cockpit HUD main screen.
  *
- * One viewport, top to bottom: the value very large with its trend arrow,
- * the delta and the reading age, the chart, the one-line chip row
- * (IOB / COB / eIOB / delta / peers) and the sensor card as a life bar.
- * Below the viewport the last readings, the History entry and the Menu
- * button keep their function — no feature is lost, the chart simply sits
- * inside the cockpit now instead of filling the whole screen behind a
- * floating hero.
+ * Ground gradient with a state-tinted glow, then floating glass layers:
+ * hero card (state badge, huge value, trend arrow, delta, range rail),
+ * chart card, metric pills, sensor capsule with a life ring. Below the
+ * first viewport the readings, History and Menu keep their function.
  */
 @Composable
 fun MainScreen(
@@ -207,9 +221,18 @@ fun MainScreen(
         if (storeSnapshot.peers.isEmpty()) null
         else tk.glucodata.ui.WearSensorSelection.colorOf(storeSnapshot.sensorId)
     }
-    // The other shown sensors' newest readings, for the chip row and the hero.
+    // The other shown sensors' newest readings, for the metric pills.
     val peerReadings = remember(storeSnapshot, isMmol, now / TICK_MS) {
         peerReadings(storeSnapshot.peers, isMmol, now)
+    }
+    // One glow behind the hero, tinted by the state that is actually shown.
+    val glowColor = remember(storeSnapshot, newestReading, isMmol, viewMode) {
+        if (newestReading == null) Cockpit.Primary
+        else if (tk.glucodata.ui.WearGlucoseColors.valueRangeColorsEnabled())
+            tk.glucodata.ui.WearGlucoseColors.valueColor(
+                primaryLaneValue(newestReading, viewMode), isMmol, Cockpit.Primary,
+            )
+        else Cockpit.Primary
     }
 
     val journal by WearJournalSync.journal.collectAsState()
@@ -229,222 +252,185 @@ fun MainScreen(
         runCatching { listFocusRequester.requestFocus() }
     }
     ScreenScaffold(timeText = { TimeText() }) {
-        ScalingLazyColumn(
-            modifier = Modifier.focusRequester(listFocusRequester),
-            contentPadding = PaddingValues(top = 34.dp, bottom = 28.dp),
-            userScrollEnabled = !chartOwnsDrag,
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .drawBehind { hudBackdrop(glowColor) },
         ) {
-            item {
-                val snap = snapshot
-                val status = DisplayDataState.resolve(
-                    sensorPresent = sensorPresent() || snap != null || newestReading != null,
-                    currentTimestampMillis = newestReading?.timestamp ?: 0L,
-                    latestHistoryTimestampMillis = 0L,
-                    nowMillis = now,
-                )
-                CockpitViewport(
-                    snap = snap,
-                    status = status,
-                    newestReading = newestReading,
-                    isMmol = isMmol,
-                    viewMode = viewMode,
-                    storeSensorId = storeSnapshot.sensorId,
-                    revision = revision,
-                    now = now,
-                    chartRangeIndex = chartRangeIndex,
-                    onRangeIndexChange = { chartRangeIndex = it },
-                    onGestureOwnership = { chartOwnsDrag = it },
-                    onCalibrateReading = onCalibrateReading,
-                    deltaText = if (showDelta && status.isFresh) deltaText else "",
-                    velocity = velocities[newestReading?.timestamp] ?: 0f,
-                    peers = peerReadings,
-                    journalActivity = journalActivity,
-                    modifier = Modifier.padding(horizontal = 18.dp),
-                )
-            }
-            if (recent.isNotEmpty()) {
-                items(recent, key = { it.timestamp }) { point ->
-                    ReadingRow(
-                        point = point,
-                        isMmol = isMmol,
-                        viewMode = viewMode,
-                        velocity = velocities[point.timestamp] ?: 0f,
-                        peers = rowPeers[point.timestamp].orEmpty(),
-                        primaryColorArgb = primaryIdentity,
-                        // Tapping a reading acts on that reading, as on the
-                        // phone: it calibrates against it, or edits the
-                        // calibration it already carries.
-                        onClick = { onCalibrateReading(point) },
-                        onAddJournal = onAddJournalAt
-                            ?.takeIf { ReadingActions.journalAvailable() }
-                            ?.let { add -> { add(point) } },
-                        modifier = Modifier.padding(horizontal = 18.dp),
-                    )
-                }
-                // The phone puts History under the readings; same here.
-                item {
-                    Box(Modifier.padding(horizontal = 18.dp)) {
-                        CockpitListItem(
-                            title = stringResource(R.string.historyname),
-                            icon = Symbols.HistoryFilled,
-                            onClick = onOpenReadings,
-                        )
-                    }
-                }
-            }
-            item {
-                Box(Modifier.padding(horizontal = 18.dp, vertical = 4.dp)) {
-                    CockpitButton(
-                        text = stringResource(R.string.wear_menu_title),
-                        onClick = onOpenMenu,
-                        leadingIcon = Symbols.ListFilled,
-                    )
-                }
-            }
-        }
-    }
-}
-
-/**
- * The cockpit viewport: value, delta/age, chart, chips and sensor life bar in
- * one card, arranged exactly like the concept mock. Without a fresh reading
- * the card keeps the old empty-state text so the screen is never blank.
- */
-@Composable
-private fun CockpitViewport(
-    snap: CurrentDisplaySource.Snapshot?,
-    status: DisplayDataState.Status,
-    newestReading: GlucosePoint?,
-    isMmol: Boolean,
-    viewMode: Int,
-    storeSensorId: String?,
-    revision: Long,
-    now: Long,
-    chartRangeIndex: Int,
-    onRangeIndexChange: (Int) -> Unit,
-    onGestureOwnership: (Boolean) -> Unit,
-    onCalibrateReading: (GlucosePoint) -> Unit,
-    deltaText: String,
-    velocity: Float,
-    peers: List<PeerReading>,
-    journalActivity: WearJournalIobDisplay?,
-    modifier: Modifier = Modifier,
-) {
-    val context = LocalContext.current
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
-            .background(Cockpit.Surface)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-    ) {
-        if (newestReading != null && status.isFresh) {
-            CockpitHeadline(
-                point = newestReading,
-                isMmol = isMmol,
-                viewMode = viewMode,
-                stale = status.isStale,
-                sensorId = storeSensorId,
-                velocity = velocity,
-                deltaText = deltaText,
-                ageText = sensorReadingAge(now, newestReading.timestamp).format(context),
-                onClick = { onCalibrateReading(newestReading) },
-            )
-            Box(
+            ScalingLazyColumn(
                 modifier = Modifier
-                    .padding(top = 10.dp)
-                    .fillMaxWidth()
-                    .height(108.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(Cockpit.Background),
+                    .fillMaxSize()
+                    .focusRequester(listFocusRequester),
+                contentPadding = PaddingValues(top = 36.dp, bottom = 26.dp),
+                userScrollEnabled = !chartOwnsDrag,
             ) {
-                InteractiveWearChartPanel(
-                    initialRangeIndex = DEFAULT_DASHBOARD_RANGE_INDEX,
-                    requestInitialFocus = false,
-                    rangeIndexOverride = chartRangeIndex,
-                    showRangeOverlay = true,
-                    onRangeIndexChange = onRangeIndexChange,
-                    onGestureOwnership = onGestureOwnership,
-                    onSelectedReadingClick = onCalibrateReading,
-                    headlineTopPadding = 8.dp,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
-            // Same chip row as in the concept: journal totals, delta, peers.
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-                modifier = Modifier.padding(top = 10.dp).fillMaxWidth(),
-            ) {
-                journalActivity?.let { activity ->
-                    journalTotalLabels(activity).forEach { (label, value, unit) ->
-                        JournalTotalChip(label, value, unit, inline = true)
-                    }
-                }
-                if (deltaText.isNotEmpty()) {
-                    DeltaChip(deltaText)
-                }
-                if (peers.isNotEmpty()) {
-                    HeroPeerStrip(
-                        peers = peers,
-                        contentColor = MaterialTheme.colorScheme.onSurface,
-                        onPeerClick = { tk.glucodata.ui.WearSensorSelection.makePrimary(it) },
+                item {
+                    val snap = snapshot
+                    val status = DisplayDataState.resolve(
+                        sensorPresent = sensorPresent() || snap != null || newestReading != null,
+                        currentTimestampMillis = newestReading?.timestamp ?: 0L,
+                        latestHistoryTimestampMillis = 0L,
+                        nowMillis = now,
                     )
-                }
-            }
-            SensorLifeBar(
-                sensorId = snap?.sensorId,
-                revision = revision,
-                now = now,
-                modifier = Modifier.padding(top = 12.dp),
-            )
-        } else {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(
-                    when {
-                        status.isStale && peers.isNotEmpty() ->
-                            NotificationMultiSensorSource.UNAVAILABLE_VALUE + " " +
-                                sensorReadingAge(now, status.latestTimestampMillis).format(context)
-                        status.isStale -> tk.glucodata.Notify.staleReadingStatus(status.latestTimestampMillis)
-                        status.kind == DisplayDataState.Kind.NO_SENSOR -> stringResource(R.string.no_sensor_title)
-                        else -> stringResource(R.string.nodata)
-                    },
-                    style = MaterialTheme.typography.titleMedium,
-                    textAlign = TextAlign.Center,
-                )
-                if (peers.isNotEmpty()) {
-                    HeroPeerStrip(
-                        peers = peers,
-                        contentColor = MaterialTheme.colorScheme.onSurface,
-                        onPeerClick = { tk.glucodata.ui.WearSensorSelection.makePrimary(it) },
-                        modifier = Modifier.padding(top = 6.dp),
-                    )
-                }
-                journalActivity?.let { activity ->
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                        modifier = Modifier.padding(top = 8.dp),
-                    ) {
-                        journalTotalLabels(activity).forEach { (label, value, unit) ->
-                            JournalTotalChip(label, value, unit, inline = true)
+                    Column(Modifier.padding(horizontal = 15.dp)) {
+                        if (newestReading != null && status.isFresh) {
+                            HudHeroCard(
+                                point = newestReading,
+                                isMmol = isMmol,
+                                viewMode = viewMode,
+                                stale = status.isStale,
+                                sensorId = storeSnapshot.sensorId,
+                                velocity = velocities[newestReading.timestamp] ?: 0f,
+                                deltaText = if (showDelta) deltaText else "",
+                                ageText = sensorReadingAge(now, newestReading.timestamp).format(deltaContext),
+                                onClick = { onCalibrateReading(newestReading) },
+                            )
+                            Spacer(Modifier.height(7.dp))
+                            HudChartCard(
+                                chartRangeIndex = chartRangeIndex,
+                                onRangeIndexChange = { chartRangeIndex = it },
+                                onGestureOwnership = { chartOwnsDrag = it },
+                                onCalibrateReading = onCalibrateReading,
+                            )
+                            Spacer(Modifier.height(9.dp))
+                            HudMetrics(
+                                activity = journalActivity,
+                                peers = peerReadings,
+                                onPeerClick = { tk.glucodata.ui.WearSensorSelection.makePrimary(it) },
+                            )
+                            Spacer(Modifier.height(9.dp))
+                            HudSensorCard(
+                                sensorId = snap?.sensorId,
+                                revision = revision,
+                                now = now,
+                            )
+                        } else {
+                            HudEmptyCard(
+                                text = when {
+                                    status.isStale && peerReadings.isNotEmpty() ->
+                                        NotificationMultiSensorSource.UNAVAILABLE_VALUE + " " +
+                                            sensorReadingAge(now, status.latestTimestampMillis).format(deltaContext)
+                                    status.isStale -> tk.glucodata.Notify.staleReadingStatus(status.latestTimestampMillis)
+                                    status.kind == DisplayDataState.Kind.NO_SENSOR -> stringResource(R.string.no_sensor_title)
+                                    else -> stringResource(R.string.nodata)
+                                },
+                            )
+                            Spacer(Modifier.height(9.dp))
+                            HudMetrics(
+                                activity = journalActivity,
+                                peers = peerReadings,
+                                onPeerClick = { tk.glucodata.ui.WearSensorSelection.makePrimary(it) },
+                            )
+                            Spacer(Modifier.height(9.dp))
+                            HudSensorCard(
+                                sensorId = snap?.sensorId,
+                                revision = revision,
+                                now = now,
+                            )
                         }
                     }
                 }
+                if (recent.isNotEmpty()) {
+                    item {
+                        HudSectionLabel(
+                            text = stringResource(R.string.readings),
+                            modifier = Modifier.padding(horizontal = 18.dp),
+                        )
+                    }
+                    items(recent, key = { it.timestamp }) { point ->
+                        ReadingRow(
+                            point = point,
+                            isMmol = isMmol,
+                            viewMode = viewMode,
+                            velocity = velocities[point.timestamp] ?: 0f,
+                            peers = rowPeers[point.timestamp].orEmpty(),
+                            primaryColorArgb = primaryIdentity,
+                            // Tapping a reading acts on that reading, as on the
+                            // phone: it calibrates against it, or edits the
+                            // calibration it already carries.
+                            onClick = { onCalibrateReading(point) },
+                            onAddJournal = onAddJournalAt
+                                ?.takeIf { ReadingActions.journalAvailable() }
+                                ?.let { add -> { add(point) } },
+                            modifier = Modifier.padding(horizontal = 15.dp),
+                        )
+                    }
+                    // The phone puts History under the readings; same here.
+                    item {
+                        Box(Modifier.padding(horizontal = 15.dp, vertical = 2.dp)) {
+                            CockpitListItem(
+                                title = stringResource(R.string.historyname),
+                                icon = Symbols.HistoryFilled,
+                                onClick = onOpenReadings,
+                            )
+                        }
+                    }
+                }
+                item {
+                    HudMenuButton(
+                        text = stringResource(R.string.wear_menu_title),
+                        onClick = onOpenMenu,
+                        modifier = Modifier.padding(horizontal = 15.dp, vertical = 6.dp),
+                    )
+                }
             }
         }
     }
 }
 
+/** Ground gradient, one state-tinted glow behind the hero and a faint dot raster. */
+private fun DrawScope.hudBackdrop(glow: Color) {
+    drawRect(
+        brush = Brush.verticalGradient(
+            listOf(HudGroundTop, Cockpit.Background, HudGroundBottom),
+        ),
+    )
+    val center = Offset(size.width / 2f, size.height * 0.32f)
+    val radius = size.width * 0.95f
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(glow.copy(alpha = 0.22f), Color.Transparent),
+            center = center,
+            radius = radius,
+        ),
+        radius = radius,
+        center = center,
+    )
+    val step = 16.dp.toPx()
+    val dot = Color.White.copy(alpha = 0.04f)
+    val dotRadius = 0.9.dp.toPx()
+    var y = step / 2f
+    while (y < size.height) {
+        var x = step / 2f
+        while (x < size.width) {
+            drawCircle(color = dot, radius = dotRadius, center = Offset(x, y))
+            x += step
+        }
+        y += step
+    }
+}
+
 /**
- * Value very large in condensed numerals, trend arrow beside it, delta and
- * reading age underneath — the top of the cockpit concept.
+ * Glass surfaces share one frame: rounded gradient body, light top edge border.
+ */
+private fun Modifier.hudGlass(shape: RoundedCornerShape, top: Color, bottom: Color): Modifier =
+    this
+        .clip(shape)
+        .background(Brush.verticalGradient(listOf(top, bottom)))
+        .border(
+            width = 1.dp,
+            brush = Brush.verticalGradient(
+                listOf(Color.White.copy(alpha = 0.22f), Color.White.copy(alpha = 0.04f)),
+            ),
+            shape = shape,
+        )
+
+/**
+ * Hero card: state badge, huge value with trend arrow, delta pill, second
+ * lane when the sensor shows two, and the signature range rail.
  */
 @Composable
-private fun CockpitHeadline(
+private fun HudHeroCard(
     point: GlucosePoint,
     isMmol: Boolean,
     viewMode: Int,
@@ -454,6 +440,7 @@ private fun CockpitHeadline(
     deltaText: String,
     ageText: String,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val primaryValue = remember(point.value, point.rawValue, viewMode) {
         primaryLaneValue(point, viewMode)
@@ -474,83 +461,377 @@ private fun CockpitHeadline(
             isMmol = isMmol,
         )
     }
+    val low = remember { runCatching { Natives.targetlow() }.getOrDefault(Float.NaN) }
+    val high = remember { runCatching { Natives.targethigh() }.getOrDefault(Float.NaN) }
+    val stateLabel = when {
+        !low.isFinite() || !high.isFinite() -> ""
+        primaryValue > high -> stringResource(R.string.high_range)
+        primaryValue < low -> stringResource(R.string.low_range)
+        else -> stringResource(R.string.in_range)
+    }
+    val shape = RoundedCornerShape(28.dp)
     Column(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .hudGlass(shape, HudHeroTop, Cockpit.Surface)
+            .drawBehind {
+                val c = Offset(size.width / 2f, size.height * 0.36f)
+                val r = size.width * 0.72f
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(valueColor.copy(alpha = 0.30f), Color.Transparent),
+                        center = c,
+                        radius = r,
+                    ),
+                    radius = r,
+                    center = c,
+                )
+            }
+            .padding(horizontal = 14.dp, vertical = 9.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            if (stateLabel.isNotEmpty()) {
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(valueColor.copy(alpha = 0.15f))
+                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        Modifier
+                            .size(5.dp)
+                            .clip(CircleShape)
+                            .background(valueColor),
+                    )
+                    Text(
+                        text = stateLabel.uppercase(),
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontSize = 9.sp,
+                            lineHeight = 10.sp,
+                            letterSpacing = 1.1.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                        color = valueColor,
+                        maxLines = 1,
+                        modifier = Modifier.padding(start = 5.dp),
+                    )
+                }
+            }
+            Spacer(Modifier.weight(1f))
+            Text(
+                text = ageText,
+                style = MaterialTheme.typography.labelSmall,
+                color = Cockpit.TextMuted,
+                maxLines = 1,
+            )
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(16.dp))
-                    .clickable(onClick = onClick)
-                    .heightIn(min = 56.dp)
-                    .padding(horizontal = 4.dp),
                 text = dvs.primaryStr,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(18.dp))
+                    .clickable(onClick = onClick)
+                    .padding(horizontal = 6.dp)
+                    .heightIn(min = 56.dp),
                 fontFamily = PlexDataCondensed,
                 fontWeight = FontWeight.Bold,
-                fontSize = 64.sp,
-                lineHeight = 68.sp,
+                fontSize = 68.sp,
+                lineHeight = 72.sp,
                 color = valueColor,
                 maxLines = 1,
             )
             TrendArrowCanvas(
                 velocity = velocity,
                 pulseKey = point.timestamp,
-                modifier = Modifier.size(36.dp).padding(start = 6.dp),
+                modifier = Modifier.size(38.dp).padding(start = 2.dp),
                 color = valueColor,
             )
         }
         val secondLane = dvs.secondaryStr ?: dvs.tertiaryStr
-        if (secondLane != null) {
-            Text(
-                secondLane,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-            )
+        if (deltaText.isNotEmpty() || secondLane != null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (deltaText.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(Cockpit.PrimaryContainer.copy(alpha = 0.55f))
+                            .padding(horizontal = 9.dp, vertical = 3.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "Δ",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                            color = Cockpit.Primary,
+                            maxLines = 1,
+                        )
+                        Text(
+                            text = deltaText,
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                            color = Cockpit.TextPrimary,
+                            maxLines = 1,
+                            modifier = Modifier.padding(start = 3.dp),
+                        )
+                    }
+                }
+                if (secondLane != null) {
+                    Text(
+                        text = secondLane,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = Cockpit.TextSecondary,
+                        maxLines = 1,
+                        modifier = Modifier.padding(start = if (deltaText.isNotEmpty()) 7.dp else 0.dp),
+                    )
+                }
+            }
         }
-        Text(
-            text = listOfNotNull(deltaText.ifEmpty { null }, ageText).joinToString(" · "),
-            style = MaterialTheme.typography.labelMedium,
-            color = valueColor.copy(alpha = 0.85f),
-            maxLines = 1,
-            modifier = Modifier.padding(top = 1.dp),
+        HudRangeRail(
+            value = primaryValue,
+            low = low,
+            high = high,
+            valueColor = valueColor,
+            modifier = Modifier.padding(top = 8.dp),
+        )
+        if (low.isFinite() && high.isFinite() && high > low) {
+            Row(
+                Modifier.fillMaxWidth().padding(top = 3.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = formatWearGlucose(low, isMmol),
+                    fontFamily = PlexDataCondensed,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 10.sp,
+                    color = Cockpit.TextMuted,
+                    maxLines = 1,
+                )
+                Spacer(Modifier.weight(1f))
+                Text(
+                    text = stringResource(R.string.target_short_title).uppercase(),
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 8.sp,
+                        lineHeight = 9.sp,
+                        letterSpacing = 1.5.sp,
+                    ),
+                    color = Cockpit.TextMuted,
+                    maxLines = 1,
+                )
+                Spacer(Modifier.weight(1f))
+                Text(
+                    text = formatWearGlucose(high, isMmol),
+                    fontFamily = PlexDataCondensed,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 10.sp,
+                    color = Cockpit.TextMuted,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * The signature range rail: a thin track, the target band in green, tick marks
+ * at the limits and a glowing marker on the current value. Values beyond the
+ * drawn scale pin to the nearest end.
+ */
+@Composable
+private fun HudRangeRail(
+    value: Float,
+    low: Float,
+    high: Float,
+    valueColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    if (!low.isFinite() || !high.isFinite() || high <= low) return
+    val span = high - low
+    val scaleMin = low - span * 0.85f
+    val scaleMax = high + span * 1.15f
+    Canvas(modifier.fillMaxWidth().height(16.dp)) {
+        val cy = size.height / 2f
+        val trackH = 6.dp.toPx()
+        val radius = CornerRadius(trackH / 2f, trackH / 2f)
+        drawRoundRect(
+            color = Cockpit.SurfaceHigh,
+            topLeft = Offset(0f, cy - trackH / 2f),
+            size = Size(size.width, trackH),
+            cornerRadius = radius,
+        )
+        fun xOf(v: Float): Float =
+            ((v - scaleMin) / (scaleMax - scaleMin)).coerceIn(0f, 1f) * size.width
+        val x1 = xOf(low)
+        val x2 = xOf(high)
+        drawRoundRect(
+            color = Cockpit.InRange.copy(alpha = 0.34f),
+            topLeft = Offset(x1, cy - trackH / 2f),
+            size = Size((x2 - x1).coerceAtLeast(2f), trackH),
+            cornerRadius = radius,
+        )
+        val tick = Color.White.copy(alpha = 0.38f)
+        drawLine(tick, Offset(x1, cy - trackH), Offset(x1, cy + trackH), 1.dp.toPx())
+        drawLine(tick, Offset(x2, cy - trackH), Offset(x2, cy + trackH), 1.dp.toPx())
+        val x = xOf(value)
+        drawCircle(color = valueColor.copy(alpha = 0.28f), radius = 8.dp.toPx(), center = Offset(x, cy))
+        drawCircle(color = valueColor, radius = 4.5.dp.toPx(), center = Offset(x, cy))
+        drawCircle(color = Color.White, radius = 2.dp.toPx(), center = Offset(x, cy))
+    }
+}
+
+/** Slim dark frame around the existing interactive chart; all gestures stay. */
+@Composable
+private fun HudChartCard(
+    chartRangeIndex: Int,
+    onRangeIndexChange: (Int) -> Unit,
+    onGestureOwnership: (Boolean) -> Unit,
+    onCalibrateReading: (GlucosePoint) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(22.dp)
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(110.dp)
+            .hudGlass(shape, HudCardTop, HudCardBottom),
+    ) {
+        InteractiveWearChartPanel(
+            initialRangeIndex = DEFAULT_DASHBOARD_RANGE_INDEX,
+            requestInitialFocus = false,
+            rangeIndexOverride = chartRangeIndex,
+            showRangeOverlay = true,
+            onRangeIndexChange = onRangeIndexChange,
+            onGestureOwnership = onGestureOwnership,
+            onSelectedReadingClick = onCalibrateReading,
+            headlineTopPadding = 8.dp,
+            modifier = Modifier.fillMaxSize(),
         )
     }
 }
 
-/** Delta chip in the same style as the journal totals. */
+private data class HudMetric(
+    val label: Int,
+    val value: String,
+    val unit: Int,
+    val accent: Color,
+)
+
+/** IOB / COB / eIOB and the other shown sensors as glass pills. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DeltaChip(deltaText: String) {
+private fun HudMetrics(
+    activity: WearJournalIobDisplay?,
+    peers: List<PeerReading>,
+    onPeerClick: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val metrics = buildList {
+        activity?.iob?.let { add(HudMetric(R.string.wear_complication_iob_short, it, R.string.unit_insulin_value, Cockpit.Insulin)) }
+        activity?.cob?.let { add(HudMetric(R.string.wear_complication_cob_short, it, R.string.unit_carbs_value, Cockpit.Carbs)) }
+        activity?.eiob?.let { add(HudMetric(R.string.wear_complication_eiob_short, it, R.string.unit_insulin_value, Cockpit.Insulin)) }
+    }
+    if (metrics.isEmpty() && peers.isEmpty()) return
+    FlowRow(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+        verticalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        metrics.forEach { HudMetricChip(it) }
+        peers.forEach { peer -> HudPeerChip(peer, onPeerClick) }
+    }
+}
+
+@Composable
+private fun HudMetricChip(metric: HudMetric) {
+    val shape = RoundedCornerShape(999.dp)
     Row(
         modifier = Modifier
-            .clip(RoundedCornerShape(999.dp))
-            .background(Cockpit.PrimaryContainer.copy(alpha = 0.55f))
-            .padding(horizontal = 8.dp, vertical = 3.dp),
+            .clip(shape)
+            .background(Cockpit.Surface.copy(alpha = 0.94f))
+            .border(1.dp, Color.White.copy(alpha = 0.10f), shape)
+            .padding(horizontal = 9.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier
+                .size(5.dp)
+                .clip(CircleShape)
+                .background(metric.accent),
+        )
+        Text(
+            text = stringResource(metric.label).uppercase(),
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontSize = 9.sp,
+                lineHeight = 10.sp,
+                letterSpacing = 0.9.sp,
+            ),
+            color = Cockpit.TextSecondary,
+            maxLines = 1,
+            modifier = Modifier.padding(start = 5.dp),
+        )
+        Text(
+            text = stringResource(metric.unit, metric.value),
+            fontFamily = PlexDataCondensed,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 14.sp,
+            lineHeight = 15.sp,
+            color = Cockpit.TextPrimary,
+            maxLines = 1,
+            modifier = Modifier.padding(start = 5.dp),
+        )
+    }
+}
+
+/** Other shown sensors: tinted pill with value, optional second lane, arrow. */
+@Composable
+private fun HudPeerChip(peer: PeerReading, onPeerClick: (String) -> Unit) {
+    val identity = Color(peer.colorArgb)
+    val textColor = androidx.compose.ui.graphics.lerp(
+        Cockpit.TextPrimary,
+        identity,
+        tk.glucodata.SensorVisuals.PEER_TEXT_BLEND,
+    )
+    val shape = RoundedCornerShape(999.dp)
+    Row(
+        modifier = Modifier
+            .clip(shape)
+            .background(identity.copy(alpha = 0.16f))
+            .border(1.dp, identity.copy(alpha = 0.45f), shape)
+            .clickable { onPeerClick(peer.sensorId) }
+            .padding(horizontal = 9.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = "Δ",
-            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-            color = Cockpit.Primary,
+            text = peer.primaryStr,
+            fontFamily = PlexDataCondensed,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 14.sp,
+            lineHeight = 15.sp,
+            color = textColor,
             maxLines = 1,
         )
-        Text(
-            text = deltaText,
-            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-            modifier = Modifier.padding(start = 3.dp),
+        peer.secondaryStr?.let { secondary ->
+            Text(
+                text = " · $secondary",
+                style = MaterialTheme.typography.labelSmall,
+                color = textColor.copy(alpha = 0.75f),
+                maxLines = 1,
+            )
+        }
+        TrendArrowCanvas(
+            velocity = peer.velocity,
+            pulseKey = null,
+            modifier = Modifier.size(12.dp).padding(start = 3.dp),
+            color = textColor,
         )
     }
 }
 
 /**
- * Sensor card as a life bar, as in the concept: name and days left on the
- * left, the percentage on the right, a thin bar under the row.
+ * Sensor capsule: life ring with the percentage inside, name and
+ * "Day X · connected" beside it. Display only, as before.
  */
 @Composable
-private fun SensorLifeBar(
+private fun HudSensorCard(
     sensorId: String?,
     revision: Long,
     now: Long,
@@ -572,64 +853,156 @@ private fun SensorLifeBar(
         (progress ?: 0f) >= 0.80f -> Cockpit.High
         else -> Cockpit.InRange
     }
-    val connected = sensor.connectionStatus.ifEmpty { sensor.rssi?.let { "$it dBm" } }
+    val connected = sensor.connectionStatus.ifEmpty {
+        sensor.rssi?.let { "$it dBm" }.orEmpty()
+    }
     val subtitle = listOfNotNull(
         sensor.dayValueText.takeIf { it.isNotEmpty() }
             ?.let { stringResource(R.string.wear_sensor_day_format, it) },
-        connected,
+        connected.takeIf { it.isNotEmpty() },
     ).joinToString(" · ")
-    Column(modifier = modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
+    val shape = RoundedCornerShape(22.dp)
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .hudGlass(shape, Cockpit.SurfaceRaised, Cockpit.Surface)
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SensorRing(progress = progress, color = progressColor)
+        Column(Modifier.weight(1f).padding(start = 10.dp)) {
+            Text(
+                text = displayName,
+                style = MaterialTheme.typography.labelLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (subtitle.isNotEmpty()) {
                 Text(
-                    displayName,
-                    style = MaterialTheme.typography.labelLarge,
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Cockpit.TextSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (subtitle.isNotEmpty()) {
-                    Text(
-                        subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
             }
+        }
+    }
+}
+
+@Composable
+private fun SensorRing(
+    progress: Float?,
+    color: Color,
+    modifier: Modifier = Modifier,
+) {
+    Box(modifier.size(44.dp), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val stroke = 4.dp.toPx()
+            val inset = stroke / 2f
+            val arcSize = Size(size.width - stroke, size.height - stroke)
+            val topLeft = Offset(inset, inset)
+            drawArc(
+                color = Cockpit.SurfaceHigh,
+                startAngle = 0f,
+                sweepAngle = 360f,
+                useCenter = false,
+                topLeft = topLeft,
+                size = arcSize,
+                style = Stroke(stroke),
+            )
             if (progress != null) {
-                Text(
-                    text = "${(progress * 100f).toInt()}%",
-                    fontFamily = PlexDataCondensed,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 20.sp,
-                    lineHeight = 24.sp,
-                    color = progressColor,
-                    maxLines = 1,
+                drawArc(
+                    color = color,
+                    startAngle = -90f,
+                    sweepAngle = 360f * progress.coerceIn(0f, 1f),
+                    useCenter = false,
+                    topLeft = topLeft,
+                    size = arcSize,
+                    style = Stroke(stroke, cap = StrokeCap.Round),
                 )
             }
         }
-        if (progress != null) {
-            Box(
-                modifier = Modifier
-                    .padding(top = 6.dp)
-                    .fillMaxWidth()
-                    .height(4.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(Cockpit.SurfaceHigh),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(progress)
-                        .height(4.dp)
-                        .clip(RoundedCornerShape(2.dp))
-                        .background(progressColor),
-                )
-            }
-        }
+        Text(
+            text = if (progress != null) "${(progress * 100f).roundToInt()}%" else "–",
+            fontFamily = PlexDataCondensed,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 11.sp,
+            lineHeight = 12.sp,
+            color = if (progress != null) color else Cockpit.TextMuted,
+            maxLines = 1,
+        )
+    }
+}
+
+/** No fresh reading: one glass card with the same state text as before. */
+@Composable
+private fun HudEmptyCard(
+    text: String,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(28.dp)
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .hudGlass(shape, HudHeroTop, Cockpit.Surface)
+            .padding(horizontal = 16.dp, vertical = 22.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.titleMedium,
+            color = Cockpit.TextPrimary,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+@Composable
+private fun HudSectionLabel(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text = text.uppercase(),
+        style = MaterialTheme.typography.labelSmall.copy(
+            fontSize = 10.sp,
+            lineHeight = 12.sp,
+            letterSpacing = 1.6.sp,
+        ),
+        color = Cockpit.TextMuted,
+        modifier = modifier.padding(start = 4.dp, top = 12.dp, bottom = 5.dp),
+    )
+}
+
+@Composable
+private fun HudMenuButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(999.dp)
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(Brush.horizontalGradient(listOf(Color(0xFFA9D8FF), Cockpit.Primary)))
+            .clickable(onClick = onClick)
+            .padding(vertical = 11.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = Symbols.ListFilled,
+            contentDescription = null,
+            tint = Cockpit.OnPrimary,
+            modifier = Modifier.size(18.dp),
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelLarge,
+            color = Cockpit.OnPrimary,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+        )
     }
 }
 
@@ -648,13 +1021,15 @@ private fun ReadingRow(
     val context = LocalContext.current
     val formatter = remember(context) { DateFormat.getTimeFormat(context) }
     val action = remember(point.timestamp) { ReadingActions.resolve(point.timestamp) }
+    val shape = RoundedCornerShape(18.dp)
     Row(
         modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
-            .background(Cockpit.Surface)
+            .clip(shape)
+            .background(Cockpit.Surface.copy(alpha = 0.92f))
+            .border(1.dp, Color.White.copy(alpha = 0.06f), shape)
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 9.dp),
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
@@ -662,16 +1037,16 @@ private fun ReadingRow(
                 Text(
                     formatter.format(Date(point.timestamp)),
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = Cockpit.TextSecondary,
                 )
                 // Sits just right of the time, where the phone's rows put it:
                 // the row calibrates, the "+" logs against that reading.
                 if (onAddJournal != null) {
                     Box(
                         Modifier
-                            .padding(start = 4.dp)
+                            .padding(start = 5.dp)
                             .size(20.dp)
-                            .clip(androidx.compose.foundation.shape.CircleShape)
+                            .clip(CircleShape)
                             .background(Cockpit.SurfaceHigh)
                             .clickable(onClick = onAddJournal),
                         contentAlignment = Alignment.Center,
@@ -759,12 +1134,6 @@ internal fun readingValueStyle(
 internal fun heroFitsInline(screenWidthDp: Int, fontScale: Float, peerCount: Int, hasExtraLane: Boolean): Boolean =
     peerCount == 1 && !hasExtraLane && screenWidthDp / fontScale.coerceAtLeast(1f) >= 176f
 
-private fun journalTotalLabels(activity: WearJournalIobDisplay) = listOfNotNull(
-    activity.iob?.let { Triple(R.string.wear_complication_iob_short, it, R.string.unit_insulin_value) },
-    activity.eiob?.let { Triple(R.string.wear_complication_eiob_short, it, R.string.unit_insulin_value) },
-    activity.cob?.let { Triple(R.string.wear_complication_cob_short, it, R.string.unit_carbs_value) },
-)
-
 /** Local layout to actual screen coordinates, including ScalingLazyColumn's
  * translation and scale. The full chip rectangle must fit the round bezel. */
 internal data class HeroJournalScreen(
@@ -792,55 +1161,7 @@ internal fun heroJournalSideY(
     preferredY: Int, maxY: Int, margin: Int,
 ): Int? = (preferredY..maxY).firstOrNull { y -> screen.contains(x, y, width, height, margin) }
 
-@Composable
-private fun JournalTotalChip(label: Int, value: String, unit: Int, inline: Boolean = false) {
-    val scheme = MaterialTheme.colorScheme
-    val amount = stringResource(unit, value)
-    val ink = buildAnnotatedString {
-        append(amount)
-        val start = amount.indexOf(value)
-        if (start >= 0) {
-            addStyle(SpanStyle(color = scheme.onSurface, fontWeight = FontWeight.SemiBold),
-                start, start + value.length)
-        }
-    }
-    val chip = Modifier
-        .clip(RoundedCornerShape(999.dp))
-        .background(Cockpit.SurfaceHigh.copy(alpha = 0.75f))
-        .padding(horizontal = 8.dp, vertical = 3.dp)
-    val labelContent: @Composable () -> Unit = {
-        Text(
-            text = stringResource(label),
-            style = MaterialTheme.typography.labelSmall.copy(
-                fontSize = 8.sp, lineHeight = 9.sp, fontWeight = FontWeight.Normal,
-            ),
-            color = scheme.onSurfaceVariant.copy(alpha = 0.77f),
-            maxLines = 1,
-        )
-    }
-    val amountContent: @Composable () -> Unit = {
-        Text(
-            text = ink,
-            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, lineHeight = 12.sp),
-            color = scheme.onSurfaceVariant,
-            maxLines = 1,
-        )
-    }
-    if (inline) {
-        Row(chip, verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            labelContent()
-            amountContent()
-        }
-    } else {
-        Column(chip, horizontalAlignment = Alignment.CenterHorizontally) {
-            labelContent()
-            amountContent()
-        }
-    }
-}
-
-/** A peer's newest reading, for a chip in the chip row. */
+/** A peer's newest reading, for a chip in the metric row. */
 internal data class PeerReading(
     val sensorId: String,
     val primaryStr: String,
@@ -868,70 +1189,4 @@ internal fun peerReadings(
     )
     val velocity = rowVelocities(peer.readings, listOf(newest), peer.isRawMode, isMmol)[newest.timestamp] ?: 0f
     PeerReading(peer.sensorId, dvs.primaryStr, dvs.secondaryStr, velocity, peer.colorArgb)
-}
-
-/**
- * Compact per-peer chips: the tinted value (and second lane when the peer's
- * mode has one) and a small arrow. The phone's hero has the same strip,
- * and tapping a chip there makes that sensor the primary; here too.
- */
-@Composable
-private fun HeroPeerStrip(
-    peers: List<PeerReading>,
-    contentColor: Color,
-    onPeerClick: ((String) -> Unit)?,
-    modifier: Modifier = Modifier,
-    prominent: Boolean = false,
-) {
-    Row(
-        modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        peers.forEach { peer ->
-            val identity = Color(peer.colorArgb)
-            val textColor = androidx.compose.ui.graphics.lerp(
-                contentColor,
-                identity,
-                tk.glucodata.SensorVisuals.PEER_TEXT_BLEND,
-            )
-            Row(
-                Modifier
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(identity.copy(alpha = 0.14f))
-                    .then(
-                        onPeerClick?.let { act -> Modifier.clickable { act(peer.sensorId) } } ?: Modifier,
-                    )
-                    .padding(horizontal = 7.dp, vertical = 2.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    peer.primaryStr,
-                    style = if (prominent) MaterialTheme.typography.titleLarge.copy(
-                        fontSize = 21.sp, lineHeight = 26.sp,
-                        fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum",
-                    ) else MaterialTheme.typography.labelMedium.copy(
-                        fontWeight = FontWeight.SemiBold,
-                        fontFeatureSettings = "tnum",
-                    ),
-                    color = textColor,
-                    maxLines = 1,
-                )
-                peer.secondaryStr?.let { secondary ->
-                    Text(
-                        " · $secondary",
-                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                        color = textColor.copy(alpha = 0.72f),
-                        maxLines = 1,
-                    )
-                }
-                TrendArrowCanvas(
-                    velocity = peer.velocity,
-                    pulseKey = null,
-                    modifier = Modifier.size(if (prominent) 18.dp else 12.dp).padding(start = 3.dp),
-                    color = textColor,
-                )
-            }
-        }
-    }
 }
