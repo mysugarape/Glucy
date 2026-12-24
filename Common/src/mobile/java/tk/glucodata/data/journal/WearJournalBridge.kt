@@ -37,7 +37,10 @@ object WearJournalBridge : JournalBridge {
 
     private fun prefs() = Applic.app?.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
-    override fun isJournalEnabled(): Boolean = prefs()?.getBoolean(JOURNAL_ENABLED_KEY, false) ?: false
+    // Default true, like the phone UI (JournalEnabled, DashboardViewModel): without a stored
+    // value the journal is on, so the watch must see it as on too — the old false default
+    // kept the watch greyed out until the switch was toggled once.
+    override fun isJournalEnabled(): Boolean = prefs()?.getBoolean(JOURNAL_ENABLED_KEY, true) ?: false
 
     /**
      * Encoded journal for the watch, or null when the journal is switched off —
