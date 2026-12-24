@@ -59,6 +59,27 @@ jobs:
           -PjugglucoAbi=arm64-v8a
           --stacktrace
 
+      - name: Run Wear unit tests
+        run: >-
+          ./gradlew :Common:testWearDebugUnitTest
+          --stacktrace
+
+      - name: Sum Wear unit tests
+        if: always()
+        run: |
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import glob, xml.etree.ElementTree as ET
+          total = failed = errors = skipped = 0
+          for path in glob.glob("Common/build/test-results/testWearDebugUnitTest/TEST-*.xml"):
+              root = ET.parse(path).getroot()
+              total += int(root.get("tests", 0))
+              failed += int(root.get("failures", 0))
+              errors += int(root.get("errors", 0))
+              skipped += int(root.get("skipped", 0))
+          print("## Wear unit tests")
+          print(f"Tests: {total}, failures: {failed}, errors: {errors}, skipped: {skipped}")
+          PY
+
       - uses: actions/upload-artifact@v7
         with:
           name: wear-apk-${{ github.sha }}
