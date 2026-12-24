@@ -34,6 +34,18 @@ Dieser Fork von [ctqvva/Glucy](https://github.com/ctqvva/Glucy) erweitert die **
 
 Beide APKs sind test-signiert und kein Store-Release. Spätere Builds mit derselben Signatur aktualisieren die Installation.
 
+## Uhr einrichten und prüfen
+
+In der Handy-App unter **Einstellungen → Uhren → Wear OS** zeigt die Seite **Uhr einrichten** die Verbindung zur Uhr. Sobald die Wear-OS-Funktion eingeschaltet ist und die Uhr-App installiert ist, erkennt die Handy-App die Uhr über dieselbe Signatur und zeigt **Verbunden**. Die Seite prüft auch die installierte Uhr-App gegen die eigene Begleit-APK. Für diese Fork-Builds sucht sie die passende Wear-APK im eigenen Fork-Release (`mysugarape/Glucy`) und lädt sie für die Installation per WLAN-ADB.
+
+## Automatischer Sensorwechsel (Companion ↔ Standalone)
+
+Die Funktion ist bereits in Glucy enthalten und in diesem Fork unverändert vorhanden. In der Handy-App unter **Einstellungen → Uhren → Wear OS → Erweitert** (bei getrennter Uhr auch auf der Übersicht) gibt es den Schalter **Sensor automatisch wechseln**. Er ist standardmäßig **aus**.
+
+- Ist er **an**, bleiben die Sensordaten auf der Uhr hinterlegt. Das Handy liest den Sensor, solange es ihn erreicht. Geht das Handy außer Reichweite, übernimmt die Uhr den Sensor direkt (**Standalone**, „Uhr hält den Sensor“). Kommt das Handy zurück, übernimmt es wieder die Werte.
+- Das klappt bei Sensoren, deren Einrichtung auf die Uhr übertragen werden kann: Managed-Sensoren (u. a. Libre 3, Sibionics, AiDex, Medtrum, Ottai) sowie Dexcom G7/ONE+. Bei klassischen nativen Libre-2-Sensoren ist die Einrichtung nicht übertragbar; dort bleibt der manuelle Modus in der Handy-App.
+- **Sensor direkt mit der Uhr verbinden** bleibt optional und unabhängig davon. Standard bleibt der Empfang über die Handy-App.
+
 ## Zifferblatt-Einstellungen
 
 Am Zifferblatt lange drücken und **Anpassen** wählen (oder Uhr → Einstellungen → Anzeige → Zifferblatt):
