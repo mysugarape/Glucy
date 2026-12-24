@@ -1,5 +1,6 @@
 package tk.glucodata.ui.screens
 
+import androidx.compose.foundation.layout.padding
 import androidx.wear.compose.foundation.lazy.items
 import android.text.format.DateFormat
 import androidx.compose.runtime.Composable
