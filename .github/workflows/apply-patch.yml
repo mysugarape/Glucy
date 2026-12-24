@@ -22,7 +22,8 @@ jobs:
           MSG: ${{ inputs.message }}
         run: |
           set -euo pipefail
-          curl -fsSL "$PATCH_URL" -o /tmp/change.patch
+          curl -fsS -X POST -d 'inline=true' "$PATCH_URL" -o /tmp/change.patch
+          head -1 /tmp/change.patch
           git apply --whitespace=nowarn /tmp/change.patch
           git add -A
           git config user.name 'SugarApe'
