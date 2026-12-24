@@ -9,6 +9,23 @@ Kurz am Gerät prüfen. Uhr-App und Handy-Begleit-APK aus demselben Prerelease s
 - [ ] Sensor-Screen der Uhr zeigt **Companion** und „Handy hält den Sensor“ (nicht Standalone).
 - [ ] Status-Screen zeigt **Handy: Verbunden** und einen aktuellen letzten Sync.
 
+## „Uhr einrichten“ und Erkennung
+
+- [ ] In der Handy-App **Einstellungen → Uhren → Wear OS** öffnen: Die Uhr erscheint und zeigt **Verbunden** (nicht „Keine Uhr verbunden“).
+- [ ] **Uhr einrichten** öffnen: Die installierte Uhr-App wird erkannt, Version 1.3.4-Alpha; der Status zeigt **Uhr-App entspricht der Smartphone-App**.
+- [ ] **Uhr-App prüfen** antippen: Der Status wird frisch abgefragt.
+- [ ] Falls eine passende Version angeboten wird: **Passende Version installieren** lädt die Wear-APK aus dem Fork-Release und startet die Installation per WLAN-ADB. Die Signaturprüfung muss durchlaufen (kein Signaturfehler).
+- [ ] Im Companion-Modus kommen Werte auf der Uhr an; der letzte Sync im Status ist aktuell.
+
+## Automatischer Sensorwechsel
+
+- [ ] In der Handy-App **Einstellungen → Uhren → Wear OS → Erweitert**: **Sensor automatisch wechseln** einschalten (Standard: aus).
+- [ ] Handy in Reichweite: Uhr bleibt **Companion** („Handy hält den Sensor“).
+- [ ] Handy außer Reichweite bringen (z. B. ein Zimmer weiter, Handy bleibt liegen) oder Bluetooth am Handy ausschalten: Die Uhr übernimmt den Sensor nach kurzer Zeit selbst (**Standalone**, „Uhr hält den Sensor“) und bekommt direkt Werte, sofern der Sensor unterstützt wird (Managed-Sensor wie Libre 3/Sibionics/AiDex/Medtrum/Ottai oder Dexcom G7/ONE+).
+- [ ] Handy wieder in Reichweite: Das Handy übernimmt wieder; die Uhr zeigt **Companion**.
+- [ ] Schalter aus: Kein automatischer Wechsel; die Uhr bleibt ohne eigenen Sensor.
+- [ ] Sensor-Typ beim Test notieren.
+
 ## Wischen
 
 - [ ] Hauptscreen: vertikal durch die Karten wischen, unten kommt man wieder nach oben.
