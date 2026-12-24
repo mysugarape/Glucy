@@ -1,218 +1,134 @@
 package tk.glucodata.ui
 
-import android.app.Activity
-import androidx.activity.compose.BackHandler
+/**
+ * Wear navigation graph.
+ *
+ * Design: Main is the start destination (cockpit at a glance). The Menu is
+ * the single entry point for every other top-level area: Journal, Sensor,
+ * Calibration, Alarms, Exchange and Settings. Main itself can be popped back
+ * to from the Menu, so there is no second entry point anywhere.
+ *
+ * All destinations are reachable by edge swipe back; Main also has a Menu
+ * button and a history row. There are no dead ends.
+ */
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.platform.LocalContext
-import androidx.wear.compose.material3.AppScaffold
-import androidx.wear.compose.navigation.SwipeDismissableNavHost
-import androidx.wear.compose.navigation.composable
-import androidx.wear.compose.navigation.rememberSwipeDismissableNavController
-import tk.glucodata.ui.screens.AlertTestScreen
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import kotlinx.coroutines.flow.collectLatest
 import tk.glucodata.ui.screens.AlertsScreen
 import tk.glucodata.ui.screens.CalibrationScreen
-import tk.glucodata.ui.screens.ChartScreen
-import tk.glucodata.ui.screens.MainScreen
-import tk.glucodata.ui.screens.RecentReadingsScreen
-import tk.glucodata.ui.screens.SensorScreen
 import tk.glucodata.ui.screens.ExchangeScreen
+import tk.glucodata.ui.screens.JournalScreen
+import tk.glucodata.ui.screens.MainScreen
+import tk.glucodata.ui.screens.MenuScreen
+import tk.glucodata.ui.screens.ReadingsScreen
+import tk.glucodata.ui.screens.SensorScreen
 import tk.glucodata.ui.screens.SettingsScreen
 
-object WearRoutes {
+internal object WearRoutes {
     const val MAIN = "main"
-    const val CHART = "chart"
-    const val ALERTS = "alerts"
-    const val ALERT_TEST = "alerttest"
-    const val SENSOR = "sensor"
-    const val CALIBRATE = "calibrate"
-    const val CALIBRATIONS = "calibrations"
+    const val MENU = "menu"
     const val READINGS = "readings"
-    const val SETTINGS = "settings"
-    const val EXCHANGE = "exchange"
+    const val SENSOR = "sensor"
+    const val CALIBRATION = "calibration"
+    const val ALERTS = "alerts"
     const val JOURNAL = "journal"
-    const val JOURNAL_ENTRY = "journalentry"
-    const val READING_ACTIONS = "readingactions"
-}
-
-internal fun journalEntryRoute(isInsulin: Boolean, timestampMs: Long): String =
-    "${WearRoutes.JOURNAL_ENTRY}?insulin=${if (isInsulin) 1 else 0}&reading=$timestampMs"
-
-/**
- * Tapping a reading calibrates against it, or edits the calibration it already
- * carries — the phone behaves the same way.
- */
-private fun calibrateRouteFor(point: tk.glucodata.GlucosePoint): String {
-    val action = tk.glucodata.ui.screens.ReadingActions.resolve(point.timestamp)
-    val sensorMgdl = if (tk.glucodata.Applic.unit == 1) point.value * 18.0182f else point.value
-    return "${WearRoutes.CALIBRATE}?ts=${action.calibrationTimestamp}" +
-        "&user=${action.calibrationUserValueMgdl}" +
-        "&sensor=$sensorMgdl" +
-        "&reading=${point.timestamp}"
+    const val EXCHANGE = "exchange"
+    const val SETTINGS = "settings"
 }
 
 /**
- * With the journal enabled a reading tap offers the direct actions the phone
- * does; with it off it calibrates directly, against that reading's timeframe.
+ * Maps a phone-side route (quick-settings tile long press, notification tap)
+ * onto the nearest Wear destination. Unknown routes fall back to Main so the
+ * request never lands on a missing route.
  */
-private fun readingTapRouteFor(point: tk.glucodata.GlucosePoint): String {
-    if (!tk.glucodata.ui.screens.ReadingActions.journalAvailable()) {
-        return calibrateRouteFor(point)
+internal fun wearRouteForExternal(route: String?): String {
+    val r = route?.trim()?.lowercase().orEmpty()
+    return when {
+        r.isEmpty() -> WearRoutes.MAIN
+        r.contains("calibrat") -> WearRoutes.CALIBRATION
+        r.contains("sensor") -> WearRoutes.SENSOR
+        r.contains("alarm") || r.contains("alert") -> WearRoutes.ALERTS
+        r.contains("journal") -> WearRoutes.JOURNAL
+        r.contains("exchange") -> WearRoutes.EXCHANGE
+        r.contains("setting") -> WearRoutes.SETTINGS
+        r.contains("exchange") -> WearRoutes.EXCHANGE
+        r.contains("menu") -> WearRoutes.MENU
+        r.contains("reading") || r.contains("history") -> WearRoutes.READINGS
+        else -> WearRoutes.MAIN
     }
-    val action = tk.glucodata.ui.screens.ReadingActions.resolve(point.timestamp)
-    val sensorMgdl = if (tk.glucodata.Applic.unit == 1) point.value * 18.0182f else point.value
-    return "${WearRoutes.READING_ACTIONS}?ts=${action.calibrationTimestamp}" +
-        "&user=${action.calibrationUserValueMgdl}" +
-        "&sensor=$sensorMgdl" +
-        "&reading=${point.timestamp}"
 }
 
 @Composable
-fun WearApp() {
-    val navController = rememberSwipeDismissableNavController()
-    // System back (button/bezel gesture) pops the stack; at the root it
-    // backgrounds the app like the legacy watch UI did, never finishing it.
-    // Swipe-to-dismiss is handled by SwipeDismissableNavHost (see wear styles.xml).
-    val activity = LocalContext.current as? Activity
-    BackHandler {
-        if (navController.previousBackStackEntry != null) {
-            navController.popBackStack()
-        } else {
-            activity?.moveTaskToBack(true)
+fun WearNavContent() {
+    val navController = rememberNavController()
+    val pending by PendingNavigation.route.collectAsState()
+
+    LaunchedEffect(Unit) {
+        PendingNavigation.route.collectLatest { route ->
+            if (route != null) {
+                val target = wearRouteForExternal(route)
+                PendingNavigation.consume()
+                navController.navigate(target) {
+                    launchSingleTop = true
+                }
+            }
         }
     }
-    CompositionLocalProvider(LocalWearBackAction provides {
-        navController.popBackStack()
-        Unit
-    }) {
-        WearNavContent(navController)
-    }
-}
 
-@Composable
-private fun WearNavContent(navController: androidx.navigation.NavHostController) {
-    AppScaffold {
-        SwipeDismissableNavHost(
-            navController = navController,
-            startDestination = WearRoutes.MAIN,
-        ) {
-            composable(WearRoutes.MAIN) {
-                MainScreen(
-                    onOpenSettings = { navController.navigate(WearRoutes.SETTINGS) },
-                    onOpenSensor = { navController.navigate(WearRoutes.SENSOR) },
-                    onOpenReadings = { navController.navigate(WearRoutes.READINGS) },
-                    onOpenCalibrations = { navController.navigate(WearRoutes.CALIBRATIONS) },
-                    onOpenJournal = { navController.navigate(WearRoutes.JOURNAL) },
-                    onCalibrateReading = { point -> navController.navigate(readingTapRouteFor(point)) },
-                    onAddJournalAt = { point ->
-                        navController.navigate(readingTapRouteFor(point))
-                    },
-                )
-            }
-            composable(WearRoutes.CHART) { ChartScreen() }
-            composable(WearRoutes.READINGS) {
-                RecentReadingsScreen(
-                    onCalibrateReading = { point -> navController.navigate(readingTapRouteFor(point)) },
-                )
-            }
-            composable(WearRoutes.CALIBRATIONS) {
-                CalibrationScreen(
-                    onCalibrate = { navController.navigate(WearRoutes.CALIBRATE) },
-                    onEditCalibration = { timestamp, userValue, sensorValue ->
-                        navController.navigate(
-                            "${WearRoutes.CALIBRATE}?ts=$timestamp&user=$userValue&sensor=$sensorValue",
-                        )
-                    },
-                )
-            }
-            composable(WearRoutes.ALERTS) {
-                AlertsScreen(
-                    onOpenTestAlerts = { navController.navigate(WearRoutes.ALERT_TEST) },
-                )
-            }
-            composable(WearRoutes.ALERT_TEST) { AlertTestScreen() }
-            composable(WearRoutes.SENSOR) {
-                SensorScreen(onCalibrate = { navController.navigate(WearRoutes.CALIBRATE) })
-            }
-            composable(WearRoutes.CALIBRATE) {
-                tk.glucodata.ui.screens.CalibrationEntryScreen(onDone = { navController.popBackStack() })
-            }
-            composable(
-                route = "${WearRoutes.CALIBRATE}?ts={ts}&user={user}&sensor={sensor}&reading={reading}",
-                arguments = listOf(
-                    androidx.navigation.navArgument("ts") { defaultValue = "0" },
-                    androidx.navigation.navArgument("user") { defaultValue = "NaN" },
-                    androidx.navigation.navArgument("sensor") { defaultValue = "NaN" },
-                    androidx.navigation.navArgument("reading") { defaultValue = "0" },
-                ),
-            ) { entry ->
-                tk.glucodata.ui.screens.CalibrationEntryScreen(
-                    onDone = { navController.popBackStack() },
-                    editTimestamp = entry.arguments?.getString("ts")?.toLongOrNull() ?: 0L,
-                    editUserValueMgdl = entry.arguments?.getString("user")?.toFloatOrNull() ?: Float.NaN,
-                    sensorValueMgdl = entry.arguments?.getString("sensor")?.toFloatOrNull() ?: Float.NaN,
-                    readingTimestamp = entry.arguments?.getString("reading")?.toLongOrNull() ?: 0L,
-                )
-            }
-            composable(WearRoutes.JOURNAL) {
-                tk.glucodata.ui.screens.JournalScreen(
-                    onAddInsulin = { navController.navigate(journalEntryRoute(true, 0L)) },
-                    onAddCarbs = { navController.navigate(journalEntryRoute(false, 0L)) },
-                )
-            }
-            composable(
-                route = "${WearRoutes.JOURNAL_ENTRY}?insulin={insulin}&reading={reading}",
-                arguments = listOf(
-                    androidx.navigation.navArgument("insulin") { defaultValue = "1" },
-                    androidx.navigation.navArgument("reading") { defaultValue = "0" },
-                ),
-            ) { entry ->
-                tk.glucodata.ui.screens.JournalEntryScreen(
-                    isInsulin = entry.arguments?.getString("insulin") != "0",
-                    timestampMs = entry.arguments?.getString("reading")?.toLongOrNull() ?: 0L,
-                    onDone = { navController.popBackStack() },
-                )
-            }
-            composable(
-                route = "${WearRoutes.READING_ACTIONS}?ts={ts}&user={user}&sensor={sensor}&reading={reading}",
-                arguments = listOf(
-                    androidx.navigation.navArgument("ts") { defaultValue = "0" },
-                    androidx.navigation.navArgument("user") { defaultValue = "NaN" },
-                    androidx.navigation.navArgument("sensor") { defaultValue = "NaN" },
-                    androidx.navigation.navArgument("reading") { defaultValue = "0" },
-                ),
-            ) { entry ->
-                val ts = entry.arguments?.getString("ts") ?: "0"
-                val user = entry.arguments?.getString("user") ?: "NaN"
-                val sensor = entry.arguments?.getString("sensor") ?: "NaN"
-                val reading = entry.arguments?.getString("reading") ?: "0"
-                tk.glucodata.ui.screens.ReadingActionChooser(
-                    hasCalibration = (ts.toLongOrNull() ?: 0L) > 0L,
-                    onAddCarbs = {
-                        navController.navigate(journalEntryRoute(false, reading.toLongOrNull() ?: 0L)) {
-                            popUpTo(entry.destination.id) { inclusive = true }
-                        }
-                    },
-                    onAddInsulin = {
-                        navController.navigate(journalEntryRoute(true, reading.toLongOrNull() ?: 0L)) {
-                            popUpTo(entry.destination.id) { inclusive = true }
-                        }
-                    },
-                    onCalibrate = {
-                        navController.navigate(
-                            "${WearRoutes.CALIBRATE}?ts=$ts&user=$user&sensor=$sensor&reading=$reading",
-                        )
-                    },
-                )
-            }
-            composable(WearRoutes.SETTINGS) {
-                SettingsScreen(
-                    onOpenAlerts = { navController.navigate(WearRoutes.ALERTS) },
-                    onOpenSensor = { navController.navigate(WearRoutes.SENSOR) },
-                    onOpenExchange = { navController.navigate(WearRoutes.EXCHANGE) },
-                )
-            }
-            composable(WearRoutes.EXCHANGE) { ExchangeScreen() }
+    NavHost(
+        navController = navController,
+        startDestination = WearRoutes.MAIN,
+    ) {
+        composable(WearRoutes.MAIN) {
+            MainScreen(
+                onOpenMenu = { navController.navigate(WearRoutes.MENU) },
+                onOpenReadings = { navController.navigate(WearRoutes.READINGS) },
+                onCalibrateReading = { point ->
+                    tk.glucodata.ui.CalibrationRequest.request(point)
+                    navController.navigate(WearRoutes.CALIBRATION)
+                },
+                onAddJournalAt = { point ->
+                    tk.glucodata.ui.JournalEntryRequest.request(point)
+                    navController.navigate(WearRoutes.JOURNAL)
+                },
+            )
+        }
+        composable(WearRoutes.MENU) {
+            MenuScreen(
+                onOpenMain = { navController.popBackStack(WearRoutes.MAIN, inclusive = false) },
+                onOpenJournal = { navController.navigate(WearRoutes.JOURNAL) },
+                onOpenSensor = { navController.navigate(WearRoutes.SENSOR) },
+                onOpenCalibration = { navController.navigate(WearRoutes.CALIBRATION) },
+                onOpenAlerts = { navController.navigate(WearRoutes.ALERTS) },
+                onOpenExchange = { navController.navigate(WearRoutes.EXCHANGE) },
+                onOpenSettings = { navController.navigate(WearRoutes.SETTINGS) },
+            )
+        }
+        composable(WearRoutes.READINGS) {
+            ReadingsScreen(onBack = { navController.popBackStack() })
+        }
+        composable(WearRoutes.SENSOR) {
+            SensorScreen(onBack = { navController.popBackStack() })
+        }
+        composable(WearRoutes.CALIBRATION) {
+            CalibrationScreen(onBack = { navController.popBackStack() })
+        }
+        composable(WearRoutes.ALERTS) {
+            AlertsScreen(onBack = { navController.popBackStack() })
+        }
+        composable(WearRoutes.JOURNAL) {
+            JournalScreen(onBack = { navController.popBackStack() })
+        }
+        composable(WearRoutes.EXCHANGE) {
+            ExchangeScreen(onBack = { navController.popBackStack() })
+        }
+        composable(WearRoutes.SETTINGS) {
+            SettingsScreen()
         }
     }
 }
