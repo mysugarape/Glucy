@@ -16,6 +16,11 @@
          declares minSdk 33; the app still supports older watches, and
          BundledWatchFaceReceiver only touches the API on API 36+. -->
     <uses-sdk tools:overrideLibrary="androidx.wear.watchfacepush" />
+    <!-- watchfacepush 1.0.0 declares wear-sdk as required=true.
+         The wear-sdk shared library is missing on current watches,
+         the install is refused with "not compatible with your
+         smartphone". The app-level entry wins in the merger and
+         marks the library optional. -->
     <uses-permission android:name="com.google.wear.permission.PUSH_WATCH_FACES" />
 <!--    <uses-feature android:name="android.hardware.type.watch" android:required="false" /> -->
     <uses-feature android:name="android.hardware.type.watch" android:required="${requireWatch}" />
@@ -58,6 +63,7 @@
         </receiver>
 
         <uses-library android:name="com.google.android.wearable" android:required="false" />
+        <uses-library android:name="wear-sdk" android:required="false" />
 
 
 
@@ -357,7 +363,6 @@
             <intent-filter>
                 <action android:name="android.support.wearable.complications.ACTION_COMPLICATION_UPDATE_REQUEST" />
             </intent-filter>
-
             <meta-data
                 android:name="android.support.wearable.complications.SUPPORTED_TYPES"
                 android:value="LARGE_IMAGE,SMALL_IMAGE,SHORT_TEXT,LONG_TEXT,RANGED_VALUE" />
