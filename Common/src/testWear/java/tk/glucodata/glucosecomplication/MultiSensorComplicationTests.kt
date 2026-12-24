@@ -24,6 +24,17 @@ class MultiSensorComplicationTests {
         assertEquals("1: 101.0; 2: 102.0; 3: 103.0; 4: 104.0; 5: 105.0", unlimited.second)
     }
 
+    @Test fun bundledFaceAgeIntervalsTickEveryMinuteUntilExpiry() {
+        val now = 1_700_000_000_000L
+        val values = listOf(MultiSensorValue("one", reading("one", time = now - 30_000L), 0, now + 300_000L))
+        val intervals = bundledFaceAgeIntervals(values, now, 3)
+        assertEquals(now to now + 30_000L, intervals.first())
+        assertTrue(intervals.size > 2)
+        assertEquals(now + 300_000L, intervals.last().second)
+        assertTrue(intervals.zipWithNext().all { (a, b) -> a.second == b.first })
+        assertTrue(intervals.drop(1).dropLast(1).all { (start, end) -> end - start == 60_000L })
+    }
+
     @Test fun bundledFaceHasPersistentMissingDefaultAndOnlyFreshIntervals() {
         val values = (1..4).map {
             MultiSensorValue("$it", reading("$it"), 0, expiresAt = now + it * 60_000L)

@@ -15,9 +15,9 @@ class BundledFaceValueDataSourceService : MultiSensorComplicationBase() {
     override val previewSensorCount = 1
     override val renderedSensorLimit = BUNDLED_FACE_HEADER_MAX_LANES
     override val persistentMissingFallback = true
-    internal override fun photoBitmap(values: List<MultiSensorValue>): Bitmap =
+    internal override fun photoBitmap(values: List<MultiSensorValue>, atMillis: Long): Bitmap =
         bundledFaceHeaderBitmap(values, Applic.app.resources.getFont(R.font.ibm_plex_sans_var),
-            Applic.app.getString(R.string.novalue))
+            Applic.app.getString(R.string.novalue), atMillis)
 }
 
 internal const val BUNDLED_FACE_HEADER_MAX_LANES = 3
@@ -39,6 +39,7 @@ internal fun bundledFaceHeaderBitmap(
     values: List<MultiSensorValue>,
     plex: Typeface,
     missingText: String,
+    nowMillis: Long? = null,
 ): Bitmap {
     val width = 390
     val height = 78
@@ -58,6 +59,14 @@ internal fun bundledFaceHeaderBitmap(
         canvas.drawText(s, x, baseline, paint)
     }
 
+    fun ageText(readingMillis: Long): String? {
+        val now = nowMillis ?: return null
+        val app = Applic.app ?: return null
+        val minutes = ((now - readingMillis) / 60_000L).coerceAtLeast(0L)
+        return if (minutes < 1L) app.getString(R.string.android_auto_just_now)
+        else app.getString(R.string.android_auto_minutes_ago, minutes)
+    }
+
     if (values.isEmpty() || values.size == 1 && values[0].reading == null) {
         text(missingText, 195f, 39f, 30f, 350f, light, 0xffb0bec5.toInt())
         return image
@@ -72,10 +81,15 @@ internal fun bundledFaceHeaderBitmap(
         val arrowWidth = if (rate == null) 0f else 52.64f
         val gap = if (rate == null) 0f else 14f
         val left = (width - numberWidth - gap - arrowWidth) / 2f
-        text(reading.text, left + numberWidth / 2f, 39f, 66f, 270f, bold, 0xffffffff.toInt())
+        val valueY = if (nowMillis != null) 30f else 39f
+        text(reading.text, left + numberWidth / 2f, valueY, 66f, 270f, bold, 0xffffffff.toInt())
         rate?.let {
+            val arrowY = if (nowMillis != null) valueY - arrowWidth / 2f else (height - arrowWidth) / 2f
             ComplicationRenderer.drawArrow(canvas, arrowWidth, arrowWidth, it,
-                0xffffffff.toInt(), left + numberWidth + gap, (height - arrowWidth) / 2f)
+                0xffffffff.toInt(), left + numberWidth + gap, arrowY)
+        }
+        ageText(reading.timeMillis)?.let { label ->
+            text(label, width / 2f, 64f, 16f, 220f, light, 0xffb0bec5.toInt())
         }
         return image
     }
@@ -105,14 +119,21 @@ internal fun bundledFaceHeaderBitmap(
         paint.textSize = size
         val measured = paint.measureText(valueText).coerceAtMost(textWidth)
         val left = x + (cell - markerWidth - measured - gap - arrow) / 2f
-        text(valueText, left + measured / 2f, 39f, size, textWidth, font, ink)
+        val valueY = if (nowMillis != null && index == 0) 30f else 39f
+        text(valueText, left + measured / 2f, valueY, size, textWidth, font, ink)
         rate?.let {
+            val arrowY = if (nowMillis != null && index == 0) valueY - arrow / 2f else (height - arrow) / 2f
             ComplicationRenderer.drawArrow(canvas, arrow, arrow, it, ink,
-                left + measured + gap, (height - arrow) / 2f)
+                left + measured + gap, arrowY)
         }
         if (hasOverflow) {
             text("+$hiddenCount", x + cell - markerWidth / 2f, 39f, 17f,
                 markerWidth - 4f, light, 0xffb0bec5.toInt())
+        }
+        if (nowMillis != null && index == 0 && reading != null) {
+            ageText(reading.timeMillis)?.let { label ->
+                text(label, x + cell / 2f, 65f, 14f, cell - 12f, light, 0xffb0bec5.toInt())
+            }
         }
     }
     return image

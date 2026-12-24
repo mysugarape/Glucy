@@ -147,6 +147,31 @@ internal fun bundledFaceTimeline(values: List<MultiSensorValue>, now: Long, limi
         (listOf(now) + multiSensorDeadlines(multiSensorAt(values, now).take(limit))).zipWithNext(),
     )
 
+/**
+ * Split the live intervals at each whole minute since a reading, so the bundled
+ * face's "time since measurement" line changes on time even without a new serve.
+ */
+internal fun bundledFaceAgeIntervals(values: List<MultiSensorValue>, now: Long, limit: Int): List<Pair<Long, Long>> {
+    val base = bundledFaceTimeline(values, now, limit).intervals
+    val readings = values.take(limit).mapNotNull { it.reading }
+    if (readings.isEmpty()) return base
+    val result = mutableListOf<Pair<Long, Long>>()
+    for ((start, end) in base) {
+        var cursor = start
+        while (cursor < end) {
+            val next = readings.mapNotNull { reading ->
+                val origin = reading.timeMillis.coerceAtMost(now)
+                val elapsed = cursor - origin
+                if (elapsed < 0L) origin
+                else origin + (elapsed / 60_000L + 1L) * 60_000L
+            }.filter { it > cursor && it < end }.minOrNull() ?: end
+            result += cursor to next
+            cursor = next
+        }
+    }
+    return result
+}
+
 internal fun multiSensorText(values: List<MultiSensorValue>, arrows: Boolean, missingText: String = "—"): String =
     values.joinToString(" · ") { value ->
         val rate = value.reading?.rate
@@ -183,12 +208,13 @@ abstract class MultiSensorComplicationBase : SuspendingTimelineComplicationDataS
     protected open val previewSensorCount = 2
     protected open val renderedSensorLimit = Int.MAX_VALUE
     protected open val persistentMissingFallback = false
-    internal open fun photoBitmap(values: List<MultiSensorValue>): Bitmap = multiSensorBitmap(values, showArrows)
+    internal open fun photoBitmap(values: List<MultiSensorValue>, atMillis: Long = System.currentTimeMillis()): Bitmap =
+        multiSensorBitmap(values, showArrows)
 
     override fun getPreviewData(type: ComplicationType): ComplicationData? {
         val now = System.currentTimeMillis()
         val values = liveValues().takeIf { it.size >= previewSensorCount } ?: previewValues(now)
-        return build(type, values, TimeRange.ALWAYS, preview = true)
+        return build(type, values, TimeRange.ALWAYS, preview = true, atMillis = now)
     }
 
     override suspend fun onComplicationRequest(request: ComplicationRequest): ComplicationDataTimeline? {
@@ -204,11 +230,11 @@ abstract class MultiSensorComplicationBase : SuspendingTimelineComplicationDataS
             // independently expiring values; after the last interval even a
             // stopped provider shows No value rather than a stale number.
             val timeline = bundledFaceTimeline(current, now, renderedSensorLimit)
-            val default = build(request.complicationType, timeline.missing, TimeRange.ALWAYS, preview = false)
+            val default = build(request.complicationType, timeline.missing, TimeRange.ALWAYS, preview = false, atMillis = now)
                 ?: return null
-            val entries = timeline.intervals.mapNotNull { (start, end) ->
+            val entries = bundledFaceAgeIntervals(current, now, renderedSensorLimit).mapNotNull { (start, end) ->
                 val data = build(request.complicationType, multiSensorAt(current, start),
-                    TimeRange.before(Instant.ofEpochMilli(end)), preview = false) ?: return@mapNotNull null
+                    TimeRange.before(Instant.ofEpochMilli(end)), preview = false, atMillis = start) ?: return@mapNotNull null
                 TimelineEntry(TimeInterval(Instant.ofEpochMilli(start), Instant.ofEpochMilli(end)), data)
             }
             return ComplicationDataTimeline(default, entries)
@@ -241,6 +267,7 @@ abstract class MultiSensorComplicationBase : SuspendingTimelineComplicationDataS
         values: List<MultiSensorValue>,
         range: TimeRange,
         preview: Boolean,
+        atMillis: Long = System.currentTimeMillis(),
     ): ComplicationData? {
         val (visibleText, visibleDescription) = multiSensorSummary(values, showArrows, renderedSensorLimit,
             if (persistentMissingFallback) Applic.app.getString(R.string.novalue) else "—") {
@@ -258,7 +285,7 @@ abstract class MultiSensorComplicationBase : SuspendingTimelineComplicationDataS
                 description,
             ).setTapAction(tap).setValidTimeRange(range).build()
             ComplicationType.PHOTO_IMAGE -> PhotoImageComplicationData.Builder(
-                Icon.createWithBitmap(photoBitmap(values)), description,
+                Icon.createWithBitmap(photoBitmap(values, atMillis)), description,
             ).setTapAction(tap).setValidTimeRange(range).build()
             else -> null
         }

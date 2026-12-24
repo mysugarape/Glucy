@@ -157,7 +157,7 @@ class WatchFacePackageTests(unittest.TestCase):
         }
         self.assertEqual(
             customizable,
-            {"5": "FALSE", "9": "FALSE", "6": "FALSE", "3": "TRUE", "4": "TRUE"},
+            {"5": "FALSE", "9": "FALSE", "6": "FALSE", "3": "TRUE", "4": "TRUE", "7": "TRUE", "8": "TRUE"},
         )
 
     def test_slots_use_only_wff_types_and_render_each(self):
@@ -176,7 +176,7 @@ class WatchFacePackageTests(unittest.TestCase):
                 rendered,
                 f"slot {slot.get('slotId')} must render every supported type",
             )
-        self.assertEqual(seen, 5)
+        self.assertEqual(seen, 7)
 
     def test_no_legacy_large_image_type(self):
         text = (WATCHFACE / "res/raw/watchface.xml").read_text()
@@ -428,6 +428,12 @@ class WatchFacePackageTests(unittest.TestCase):
             self.assertEqual(image.find("Image").get("resource"), "[COMPLICATION.PHOTO_IMAGE]")
             self.assertIn("RANGED_VALUE", slot.get("supportedTypes"))
             self.assertIn("GOAL_PROGRESS", slot.get("supportedTypes"))
+        for slot_id, provider in (("7", "JournalIobDataSourceService"), ("8", "JournalCobDataSourceService")):
+            slot = slots[slot_id]
+            policy = slot.find("DefaultProviderPolicy")
+            self.assertTrue(policy.get("primaryProvider").endswith(provider))
+            self.assertEqual(policy.get("primaryProviderType"), "SHORT_TEXT")
+            self.assertEqual(slot.get("isCustomizable"), "TRUE")
         self.assertEqual(slots["6"].find("DefaultProviderPolicy").get("defaultSystemProvider"), "DAY_AND_DATE")
         self.assertNotIn("[DAY_OF_WEEK_S]", ET.tostring(face, encoding="unicode"))
 
@@ -505,8 +511,9 @@ class WatchFacePackageTests(unittest.TestCase):
             families, {"ibm_plex_sans_light", "ibm_plex_sans_bold"}
         )
         # The gradient clock uses the Bold family; small extras use Light.
-        clock = next(f for f in face.iter("Font") if f.get("size") == "78")
+        clock = next(face.iter("TimeText")).find("Font")
         self.assertEqual(clock.get("family"), "ibm_plex_sans_bold")
+        self.assertEqual(clock.get("size"), "78")
         header = (ROOT / "Common/src/wear/java/tk/glucodata/glucosecomplication/BundledFaceValueDataSourceService.kt").read_text()
         self.assertIn("R.font.ibm_plex_sans_var", header)
         self.assertIn("bundledFaceTypeface(plex, 700)", header)
@@ -521,7 +528,7 @@ class WatchFacePackageTests(unittest.TestCase):
         self.assertEqual(variant.get("mode"), "AMBIENT")
         self.assertLess(int(variant.get("value")), 255)
         self.assertGreater(int(variant.get("value")), 0)
-        ambient_clock = next(p for p in face.iter("PartText") if p.get("alpha") == "0")
+        ambient_clock = next(d for d in face.iter("DigitalClock") if d.get("alpha") == "0")
         clock_variant = ambient_clock.find("Variant")
         self.assertEqual(clock_variant.get("mode"), "AMBIENT")
         self.assertLess(int(clock_variant.get("value")), 255)
@@ -529,6 +536,9 @@ class WatchFacePackageTests(unittest.TestCase):
         self.assertEqual(len(gradient_groups), 3)
         for group in gradient_groups:
             self.assertEqual(group.find("Variant").get("value"), "0")
+            self.assertIsNotNone(group.find("DigitalClock[@renderMode='MASK']"))
+        for clock in face.iter("TimeText"):
+            self.assertEqual(clock.get("hourFormat"), "SYNC_TO_DEVICE")
 
     def test_cached_reading_caption_and_arrow_do_not_freeze_relative_age(self):
         data = (

@@ -27,4 +27,6 @@
     <string name="show_seconds_label">Show seconds</string>
     <string name="show_weather_label">Show weather</string>
     <string name="show_raster_label">Show dot raster</string>
+    <string name="iob_slot_label">IOB</string>
+    <string name="cob_slot_label">COB</string>
 </resources>
