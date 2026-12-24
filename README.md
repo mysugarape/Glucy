@@ -1,12 +1,15 @@
 # Glucy Watch-Build (Fork)
 
-Dieser Fork von [ctqvva/Glucy](https://github.com/ctqvva/Glucy) erweitert die **Wear-OS-Uhr**. Die Handy-App-Oberfläche bleibt unverändert. Veröffentlicht wird hier nur eine test-signierte Watch-APK.
+Dieser Fork von [ctqvva/Glucy](https://github.com/ctqvva/Glucy) erweitert die **Wear-OS-Uhr**. Die Handy-App-Oberfläche bleibt unverändert. Veröffentlicht werden hier eine test-signierte Watch-APK und die dazu passende test-signierte Handy-Begleit-APK.
 
 ## Voraussetzung
 
-- Die **Glucy-Handy-App** von [ctqvva/Glucy](https://github.com/ctqvva/Glucy) ist Pflicht. Sie auf dem Handy installieren und mit der Uhr koppeln.
+- Die Uhr-App braucht eine **Handy-App mit gleichem Paketnamen und gleicher Signatur**. Der Wear-Datenkanal (Wearable Data Layer) verbindet nur Apps, die mit demselben Schlüssel signiert sind.
+- Die offizielle Glucy-Handy-App von [ctqvva/Glucy](https://github.com/ctqvva/Glucy) ist mit einem anderen Schlüssel signiert. Sie kann deshalb **nicht** mit dieser test-signierten Uhr-App sprechen.
+- Deshalb liegt im selben Prerelease eine passende **Begleit-APK für das Handy** bei: `JugglucoNG-1.3.4-Alpha-phone-companion.apk`. Sie ist mit demselben Testschlüssel signiert wie die Uhr-App.
+- Vor der Installation der Begleit-APK die offizielle Glucy-App auf dem Handy deinstallieren (gleicher Paketname, anderer Schlüssel). Vorher Daten sichern. Danach in der Handy-App **Einstellungen → Uhren → Wear OS** einschalten. Ohne diesen Schalter sendet die Handy-App nicht an die Uhr.
 - Die Uhr-App nutzt die Daten der Handy-App: Journal, Vorlagen, Mahlzeiten-Bibliothek, Alarm-Schwellen und Sensorstatus.
-- Den Sensor-Modus (Handy hält den Sensor oder Uhr/Standalone) schaltet man weiterhin nur in der Handy-App um.
+- Der Sensor bleibt mit der Handy-App verbunden. Die Uhr bekommt die Werte über die Handy-App. Der Sensor-Modus (Handy hält den Sensor oder Uhr/Standalone) wird nur in der Handy-App umgeschaltet. Standalone auf der Uhr bleibt optional.
 
 ## Installation der APK
 
@@ -22,7 +25,14 @@ Dieser Fork von [ctqvva/Glucy](https://github.com/ctqvva/Glucy) erweitert die **
    Der Dateiname enthält die jeweilige Version.
 5. Uhr-App öffnen und die Berechtigungen erteilen. Das Zifferblatt **Glucy-Zifferblatt** im Zifferblatt-Picker hinzufügen.
 
-Die APK ist test-signiert und kein Store-Release. Spätere Builds mit derselben Signatur aktualisieren die Installation.
+**Passende Handy-App (Pflicht für Werte auf der Uhr):**
+
+1. Auf dem Handy die offizielle Glucy-App deinstallieren (gleicher Paketname, anderer Schlüssel). Daten vorher sichern.
+2. Die Begleit-APK `JugglucoNG-1.3.4-Alpha-phone-companion.apk` aus derselben Prerelease installieren.
+3. In der Handy-App **Einstellungen → Uhren → Wear OS** einschalten und den Sensor wie gewohnt mit der Handy-App verbinden.
+4. Die Uhr zeigt jetzt die Werte der Handy-App (Modus **Companion**, „Handy hält den Sensor“).
+
+Beide APKs sind test-signiert und kein Store-Release. Spätere Builds mit derselben Signatur aktualisieren die Installation.
 
 ## Zifferblatt-Einstellungen
 
@@ -43,7 +53,7 @@ Das Zifferblatt kommt mit der Uhr-App über Watch Face Push und ist nicht als ei
 
 - **Journal:** Einträge mit Notiz, Bearbeiten, Zeitpunkt ändern, Mahlzeiten aus der Handy-Bibliothek übernehmen.
 - **Vorlagen und Favoriten:** häufig genutzte Mengen auf der Uhr anlegen und löschen.
-- **Sensor:** Der Standalone-Modus der Handy-App wird gespiegelt. Die Uhr zeigt, wer den Sensor hält.
+- **Sensor:** Die Uhr bekommt die Werte standardmäßig über die Handy-App (Companion). Der Standalone-Modus der Handy-App wird gespiegelt. Die Uhr zeigt, wer den Sensor hält.
 - **Status:** Verbindung zum Handy, letzter Sync, Sensorstatus, Akku von Uhr und Sensor.
 - **Statistik:** TIR (70–180), Durchschnitt und GMI für 24 Stunden, 7 Tage und 14 Tage.
 - **Kachel:** drei Varianten – Wert mit Verlauf, großer Wert, Wert mit IOB/COB. Umschalten in den Uhr-Einstellungen.
@@ -56,11 +66,12 @@ Keine Bolus-Rechner und keine Dosierhinweise.
 ## Bekannte Grenzen
 
 - Die Handy-App ist Voraussetzung. Ohne Handy bleiben Journal, Vorlagen-Bibliothek und Statusdaten eingeschränkt.
+- Die test-signierte Uhr-App kann nur mit einer gleich signierten Handy-App sprechen. Die offizielle Glucy-Handy-App hat einen anderen Schlüssel. Deshalb die Begleit-APK aus demselben Prerelease verwenden.
 - Offline angelegte Journal-Einträge warten in einer Outbox auf den nächsten Sync. Einträge, die noch warten, kann man erst nach dem Sync bearbeiten.
 - Die Statistik rechnet nur mit Daten, die auf der Uhr vorhanden sind. Exporte gibt es auf der Uhr nicht.
 - Spracheingabe braucht einen Diktierdienst auf der Uhr. Wenn er fehlt, erscheint ein Hinweis; die Tastatur bleibt verfügbar.
 - Watch Face Push für das Zifferblatt braucht Wear OS 6. Auf älteren Uhren bleiben das alte Zifferblatt und die Komplikationen.
-- Die Watch-APK ist test-signiert. Die Handy-APK wird hier nicht veröffentlicht und nicht verändert.
+- Die Watch-APK ist test-signiert. Die Handy-Begleit-APK ist ebenfalls test-signiert; die Handy-App-Funktionen sind unverändert. Es gibt kein separates Handy-Release.
 
 ## Screenshots
 
