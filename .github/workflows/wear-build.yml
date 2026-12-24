@@ -1,0 +1,133 @@
+# Wear APK build for this fork (mysugarape/JugglucoNG).
+#
+# The upstream workflows (signed-build, nightly, release, dev-build) are gated
+# to the upstream repo IDs and the production-signing secrets, so they never
+# run here. This workflow is fork-local: Wear app only, no phone build, no
+# production signing. It uses the bundled test keystore (Common/everyone.keystore),
+# so the APK installs and updates for testing; it is not a store release.
+#
+# Every green run uploads the APK as a workflow artifact and publishes a
+# prerelease named wear-v<appVersion>-build<run number>-<short SHA> with a
+# short changelog and the watch test checklist in the release notes.
+name: Wear build
+run-name: Wear build ${{ github.run_number }}-${{ github.sha }}
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wear-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build Wear APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      # libjuice is a submodule and CMakeLists.txt does add_subdirectory(libjuice).
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      # Versions come from Common/build.gradle, so this cannot drift.
+      - name: Install NDK and CMake
+        run: scripts/dist/install-sdk.sh
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      # Wear app only, arm64 (all current Wear OS watches are arm64).
+      # Release variant: minified, signed with the bundled test keystore.
+      - name: Assemble Wear release APK
+        run: >
+          ./gradlew :Common:assembleWearRelease
+          -PjugglucoAbi=arm64-v8a
+          --stacktrace
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: wear-apk-${{ github.sha }}
+          path: Common/build/outputs/apk/wear/release/*.apk
+          if-no-files-found: error
+          retention-days: 30
+
+  release:
+    name: Publish Wear prerelease
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: wear-apk-${{ github.sha }}
+          path: dist
+
+      - name: Build release notes
+        env:
+          RUN_NUMBER: ${{ github.run_number }}
+          SHORT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          version=$(sed -n "s/^ *appVersionName *= *'\(.*\)'.*/\1/p" Common/build.gradle)
+          short=$(printf '%s' "$SHORT_SHA" | cut -c1-7)
+          tag="wear-v${version}-build${RUN_NUMBER}-${short}"
+          echo "TAG=$tag" >> "$GITHUB_ENV"
+          {
+            echo "## Wear build $tag"
+            echo
+            echo "Commit: $SHORT_SHA"
+            echo "Run: $GITHUB_RUN_URL"
+            echo
+            echo "Wear APK only (arm64, test-signed). Not a store release."
+            echo
+            echo "## Changes"
+            echo
+            prev=$(git describe --tags --abbrev=0 --match 'wear-v*' 2>/dev/null || true)
+            if [ -n "$prev" ] && [ "$prev" != "$tag" ]; then
+              git log "$prev..HEAD" --pretty='- %h %s' --no-merges
+            else
+              git log -25 --pretty='- %h %s' --no-merges
+            fi
+            echo
+            echo "## Watch test checklist"
+            echo
+            echo "- [ ] Back-swipe returns to the previous screen on every page"
+            echo "- [ ] Widgets and tile update with fresh values"
+            echo "- [ ] Sync with the phone app works (readings, journal, alerts)"
+            echo "- [ ] Alarms trigger and can be acknowledged/snoozed on the watch"
+            echo "- [ ] Standalone mode: sensor switches to the watch and back"
+          } > release-notes.md
+          cat release-notes.md
+
+      - name: Publish prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG exists; updating notes and asset."
+            gh release edit "$TAG" --notes-file release-notes.md
+            gh release upload "$TAG" dist/*.apk --clobber
+          else
+            gh release create "$TAG" dist/*.apk \
+              --title "$TAG" \
+              --notes-file release-notes.md \
+              --prerelease \
+              --target "$GITHUB_SHA"
+          fi
