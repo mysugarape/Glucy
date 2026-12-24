@@ -1,0 +1,183 @@
+name: Stage3 apply
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - name: Patch MainScreen and strings
+        run: |
+          python3 - <<'PYEOF'
+          p = 'Common/src/wear/java/tk/glucodata/ui/screens/MainScreen.kt'
+          s = open(p).read()
+          def rep(a, b):
+              global s
+              assert a in s, a[:90]
+              s = s.replace(a, b, 1)
+          rep("import tk.glucodata.ui.WearNavigationRow\n",
+              "import tk.glucodata.ui.CockpitButton\nimport tk.glucodata.ui.CockpitListItem\nimport tk.glucodata.ui.symbols.Symbols\n")
+          rep("""fun MainScreen(
+              onOpenSettings: () -> Unit,
+              onOpenSensor: () -> Unit,
+              onOpenReadings: () -> Unit,
+              onOpenCalibrations: () -> Unit,
+              onOpenJournal: () -> Unit = {},
+              onCalibrateReading: (GlucosePoint) -> Unit = {},
+              onAddJournalAt: ((GlucosePoint) -> Unit)? = null,
+          ) {""",
+          """fun MainScreen(
+              onOpenMenu: () -> Unit,
+              onOpenReadings: () -> Unit,
+              onCalibrateReading: (GlucosePoint) -> Unit = {},
+              onAddJournalAt: ((GlucosePoint) -> Unit)? = null,
+          ) {""")
+          old_rows = """                item {
+                              Box(Modifier.padding(horizontal = 18.dp)) {
+                                  WearNavigationRow(stringResource(R.string.historyname), onClick = onOpenReadings)
+                              }
+                          }
+                      }
+                      item {
+                          SensorCard(
+                              snapshot?.sensorId,
+                              revision,
+                              now,
+                              onOpenSensor,
+                              modifier = Modifier.padding(horizontal = 18.dp),
+                          )
+                      }
+                      item {
+                          Box(Modifier.padding(horizontal = 18.dp)) {
+                              WearNavigationRow(stringResource(R.string.calibration), onClick = onOpenCalibrations)
+                          }
+                      }
+                      // Only offered when the phone reports the journal as enabled, so the
+                      // row never leads to a screen that can do nothing.
+                      if (ReadingActions.journalAvailable()) {
+                          item {
+                              Box(Modifier.padding(horizontal = 18.dp)) {
+                                  WearNavigationRow(stringResource(R.string.journal_title), onClick = onOpenJournal)
+                              }
+                          }
+                      }
+                      item {
+                          Box(Modifier.padding(horizontal = 18.dp)) {
+                              WearNavigationRow(stringResource(R.string.settings), onClick = onOpenSettings)
+                          }
+                      }
+          """
+          new_rows = """                item {
+                              Box(Modifier.padding(horizontal = 18.dp)) {
+                                  CockpitListItem(
+                                      title = stringResource(R.string.historyname),
+                                      icon = Symbols.HistoryFilled,
+                                      onClick = onOpenReadings,
+                                  )
+                              }
+                          }
+                      }
+                      // Sensor status stays on the dashboard as information. Sensor,
+                      // calibration, journal, alarms, exchange and settings live in the
+                      // Menu so each area has exactly one entry point.
+                      item {
+                          SensorCard(
+                              snapshot?.sensorId,
+                              revision,
+                              now,
+                              modifier = Modifier.padding(horizontal = 18.dp),
+                          )
+                      }
+                      item {
+                          Box(Modifier.padding(horizontal = 18.dp, vertical = 4.dp)) {
+                              CockpitButton(
+                                  text = stringResource(R.string.wear_menu_title),
+                                  onClick = onOpenMenu,
+                                  leadingIcon = Symbols.ListFilled,
+                              )
+                          }
+                      }
+          """
+          # The heredoc above cannot carry indentation edits reliably; use plain string logic.
+          start = s.index('                item {\n                    Box(Modifier.padding(horizontal = 18.dp)) {\n                        WearNavigationRow(stringResource(R.string.historyname)')
+          end_marker = 'WearNavigationRow(stringResource(R.string.settings), onClick = onOpenSettings)\n                    }\n                }\n'
+          end = s.index(end_marker) + len(end_marker)
+          replacement = '''                item {
+                                  Box(Modifier.padding(horizontal = 18.dp)) {
+                                      CockpitListItem(
+                                          title = stringResource(R.string.historyname),
+                                          icon = Symbols.HistoryFilled,
+                                          onClick = onOpenReadings,
+                                      )
+                                  }
+                              }
+                              // Sensor status stays on the dashboard as information. Sensor,
+                              // calibration, journal, alarms, exchange and settings live in the
+                              // Menu so each area has exactly one entry point.
+                              item {
+                                  SensorCard(
+                                      snapshot?.sensorId,
+                                      revision,
+                                      now,
+                                      modifier = Modifier.padding(horizontal = 18.dp),
+                                  )
+                              }
+                              item {
+                                  Box(Modifier.padding(horizontal = 18.dp, vertical = 4.dp)) {
+                                      CockpitButton(
+                                          text = stringResource(R.string.wear_menu_title),
+                                          onClick = onOpenMenu,
+                                          leadingIcon = Symbols.ListFilled,
+                                      )
+                                  }
+                              }
+          '''
+          s = s[:start] + replacement + s[end:]
+          rep("""private fun SensorCard(
+              sensorId: String?,
+              revision: Long,
+              now: Long,
+              onOpenSensor: () -> Unit,
+              modifier: Modifier = Modifier,
+          ) {""",
+          """private fun SensorCard(
+              sensorId: String?,
+              revision: Long,
+              now: Long,
+              modifier: Modifier = Modifier,
+          ) {""")
+          rep("            .clickable(onClick = onOpenSensor)\n", "")
+          rep("""            signalText?.let {
+                          Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                      }
+                      Text("\u203a", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+          """,
+          """            signalText?.let {
+                          Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                      }
+          """)
+          open(p, 'w').write(s)
+
+          p2 = 'Common/src/wear/res/values/strings.xml'
+          t = open(p2).read()
+          if 'wear_menu_title' not in t:
+              add = '''    <!-- Cockpit navigation and settings labels -->
+                  <string name="wear_menu_title">Menu</string>
+                  <string name="wear_nav_main">Main</string>
+                  <string name="wear_settings_display">Display</string>
+                  <string name="wear_settings_about">About</string>
+                  <string name="wear_settings_version">Version</string>
+              </resources>'''
+              t = t.rstrip()[:-len('</resources>')] + add + '\n'
+              open(p2, 'w').write(t)
+          print('patched')
+          PYEOF
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add Common/src/wear/java/tk/glucodata/ui/screens/MainScreen.kt Common/src/wear/res/values/strings.xml
+          git commit -m 'Wear: Main dashboard cleanup for Cockpit navigation [skip ci]'
+          git push origin HEAD:main
