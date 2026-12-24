@@ -154,6 +154,12 @@ fun SensorScreen(onCalibrate: () -> Unit, onOpenSettings: (() -> Unit)? = null) 
             else -> R.string.wear_claim_state_phone_owns
         },
     )
+    val currentDetails = remember(currentSensor, revision, now / SENSOR_TICK_MS) {
+        currentSensor?.let { loadWearSensorPresentation(it, now) }
+    }
+    var siteRevision by remember { mutableStateOf(0) }
+    val siteIndex = remember(siteRevision) { tk.glucodata.ui.screens.WearSensorSite.index() }
+    val siteLast = remember(siteRevision) { tk.glucodata.ui.screens.WearSensorSite.lastChangeMs() }
 
     LaunchedEffect(Unit) {
         launch { UiRefreshBus.revision.collect { revision = it; now = System.currentTimeMillis() } }
@@ -188,6 +194,55 @@ fun SensorScreen(onCalibrate: () -> Unit, onOpenSettings: (() -> Unit)? = null) 
                         } else {
                             Cockpit.TextSecondary
                         },
+                    )
+                }
+            }
+        }
+        item {
+            CockpitCard(modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp)) {
+                currentDetails?.let { details ->
+                    if (details.expectedEndMs > 0L) {
+                        CockpitDetailRow(
+                            label = stringResource(R.string.status_sensor_end),
+                            value = DateFormat.getMediumDateFormat(context).format(Date(details.expectedEndMs)),
+                        )
+                    }
+                    if (details.batteryPercent in 0..100) {
+                        CockpitDetailRow(
+                            label = stringResource(R.string.status_sensor_battery),
+                            value = "${details.batteryPercent} %",
+                        )
+                    }
+                }
+                CockpitDetailRow(
+                    label = stringResource(R.string.sensor_site),
+                    value = WearSensorSite.sites[siteIndex],
+                )
+                if (siteLast > 0L) {
+                    CockpitDetailRow(
+                        label = stringResource(R.string.sensor_site_last),
+                        value = DateFormat.getMediumDateFormat(context).format(Date(siteLast)),
+                    )
+                }
+                Row(
+                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                ) {
+                    CockpitButton(
+                        text = stringResource(R.string.sensor_site_next),
+                        onClick = { WearSensorSite.nextSite(); siteRevision++ },
+                        style = CockpitButtonStyle.Secondary,
+                        modifier = Modifier.weight(1f),
+                    )
+                    CockpitButton(
+                        text = stringResource(R.string.sensor_site_changed),
+                        onClick = {
+                            WearSensorSite.markChanged()
+                            WearSensorSite.nextSite()
+                            siteRevision++
+                        },
+                        style = CockpitButtonStyle.Secondary,
+                        modifier = Modifier.weight(1f),
                     )
                 }
             }

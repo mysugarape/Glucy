@@ -40,7 +40,6 @@ import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import tk.glucodata.Applic
 import tk.glucodata.R
 import tk.glucodata.WearJournalSync
 import tk.glucodata.ui.CockpitButton
@@ -49,58 +48,6 @@ import tk.glucodata.ui.CockpitCard
 import tk.glucodata.ui.CockpitListItem
 import tk.glucodata.ui.CockpitScreenList
 import tk.glucodata.ui.theme.Cockpit
-
-/** Watch-local quick templates and favourite insulin presets; no phone changes needed. */
-object WearJournalExtras {
-    private const val PREFS = "wear_journal_extras"
-    private const val KEY_TEMPLATES = "templates"
-    private const val KEY_FAVOURITES = "favourite_presets"
-
-    data class Template(val id: String, val name: String, val amount: Float, val type: Int)
-
-    private fun prefs(): android.content.SharedPreferences? =
-        Applic.app?.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-
-    fun templates(): List<Template> = runCatching {
-        prefs()?.getString(KEY_TEMPLATES, null).orEmpty().lineSequence()
-            .filter { it.isNotBlank() }.mapNotNull { line ->
-                val f = line.split('\u001F')
-                if (f.size < 4) return@mapNotNull null
-                val amount = f[1].toFloatOrNull() ?: return@mapNotNull null
-                val type = f[2].toIntOrNull() ?: return@mapNotNull null
-                Template(f[0], f[3], amount, type)
-            }.toList()
-    }.getOrDefault(emptyList())
-
-    fun addTemplate(name: String, amount: Float, type: Int) {
-        val clean = name.trim().take(24).ifBlank {
-            if (type == WearJournalSync.TYPE_INSULIN) "Insulin" else "Carbs"
-        }
-        val template = Template(System.nanoTime().toString(), clean, amount, type)
-        store((templates() + template).takeLast(12))
-    }
-
-    fun removeTemplate(id: String) {
-        store(templates().filterNot { it.id == id })
-    }
-
-    private fun store(items: List<Template>) {
-        val text = items.joinToString("\n") { item ->
-            listOf(item.id, item.amount, item.type, item.name).joinToString("\u001F")
-        }
-        runCatching { prefs()?.edit()?.putString(KEY_TEMPLATES, text)?.apply() }
-    }
-
-    fun favouritePresets(): Set<Long> = runCatching {
-        prefs()?.getStringSet(KEY_FAVOURITES, emptySet()).orEmpty().mapNotNull { it.toLongOrNull() }.toSet()
-    }.getOrDefault(emptySet())
-
-    fun toggleFavouritePreset(id: Long): Boolean {
-        val next = favouritePresets().let { if (id in it) it - id else it + id }
-        runCatching { prefs()?.edit()?.putStringSet(KEY_FAVOURITES, next.map { it.toString() }.toSet())?.apply() }
-        return id in next
-    }
-}
 
 @Composable
 internal fun WatchTextField(

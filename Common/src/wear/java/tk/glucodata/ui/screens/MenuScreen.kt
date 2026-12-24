@@ -48,6 +48,8 @@ fun MenuScreen(
     onOpenAlerts: () -> Unit,
     onOpenExchange: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenStatus: () -> Unit = {},
+    onOpenStats: () -> Unit = {},
 ) {
     val journal by WearJournalSync.journal.collectAsState()
     val journalAvailable = journal.enabled && ReadingActions.journalAvailable()
@@ -128,6 +130,27 @@ fun MenuScreen(
                     label = stringResource(R.string.settings),
                     icon = Symbols.SettingsFilled,
                     onClick = onOpenSettings,
+                    modifier = Modifier.weight(1f),
+                )
+                MenuTile(
+                    label = stringResource(R.string.status_menu),
+                    icon = Symbols.SensorsFilled,
+                    onClick = onOpenStatus,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+        item {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                MenuTile(
+                    label = stringResource(R.string.stats_menu),
+                    icon = Symbols.TrackChangesFilled,
+                    onClick = onOpenStats,
                     modifier = Modifier.weight(1f),
                 )
                 Spacer(Modifier.weight(1f))

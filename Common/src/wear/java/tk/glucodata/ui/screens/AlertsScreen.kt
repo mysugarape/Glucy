@@ -87,6 +87,31 @@ fun AlertsScreen(
             }
         }
         item {
+            val now = System.currentTimeMillis()
+            val expiryEnd = runCatching {
+                tk.glucodata.alerts.resolveSensorExpiryEndMs(null, now)
+            }.getOrDefault(0L)
+            val expiryText = if (expiryEnd > 0L) {
+                android.text.format.DateUtils.formatDateTime(
+                    Applic.app, expiryEnd,
+                    android.text.format.DateUtils.FORMAT_SHOW_DATE or android.text.format.DateUtils.FORMAT_SHOW_TIME,
+                )
+            } else stringResource(R.string.sensor_expiry_none)
+            val site = WearSensorSite.sites[runCatching { WearSensorSite.index() }.getOrDefault(0)]
+            androidx.compose.foundation.layout.Column(
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
+            ) {
+                tk.glucodata.ui.CockpitDetailRow(
+                    label = stringResource(R.string.alert_sensor_expiry),
+                    value = expiryText,
+                )
+                tk.glucodata.ui.CockpitDetailRow(
+                    label = stringResource(R.string.sensor_site),
+                    value = site,
+                )
+            }
+        }
+        item {
             CockpitListItem(
                 title = stringResource(R.string.test_alert),
                 onClick = onOpenTestAlerts,

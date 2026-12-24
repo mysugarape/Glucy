@@ -22,6 +22,10 @@ internal data class WearSensorPresentation(
     val startTimeMs: Long,
     val lastReadingMs: Long,
     val rssi: Int?,
+    val batteryPercent: Int = -1,
+    val sensorRemainingHours: Int = -1,
+    val expectedEndMs: Long = 0L,
+    val isExpired: Boolean = false,
 )
 
 private const val DAY_MS = 24L * 60L * 60L * 1000L
@@ -114,6 +118,10 @@ internal fun loadWearSensorPresentation(sensorId: String, nowMs: Long): WearSens
         // 9999 is SuperGattCallback's "no RSSI read yet" sentinel; only a real
         // dBm figure may be shown ("9999 dBm" reached the watch UI).
         rssi = managed?.rssi?.takeIf { it in -120..0 },
+        batteryPercent = managed?.batteryPercent ?: -1,
+        sensorRemainingHours = managed?.sensorRemainingHours ?: -1,
+        expectedEndMs = managed?.expectedEndMs?.takeIf { it > 0L } ?: 0L,
+        isExpired = managed?.isSensorExpired == true,
     )
 }
 

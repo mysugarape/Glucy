@@ -33,6 +33,8 @@ object WearRoutes {
     const val READINGS = "readings"
     const val SETTINGS = "settings"
     const val EXCHANGE = "exchange"
+    const val STATUS = "status"
+    const val STATS = "stats"
     const val JOURNAL = "journal"
     const val JOURNAL_ENTRY = "journalentry"
     const val JOURNAL_NOTE = "journalnote"
@@ -159,6 +161,8 @@ private fun WearNavContent(navController: androidx.navigation.NavHostController)
                     onOpenAlerts = { navController.navigate(WearRoutes.ALERTS) },
                     onOpenExchange = { navController.navigate(WearRoutes.EXCHANGE) },
                     onOpenSettings = { navController.navigate(WearRoutes.SETTINGS) },
+                    onOpenStatus = { navController.navigate(WearRoutes.STATUS) },
+                    onOpenStats = { navController.navigate(WearRoutes.STATS) },
                 )
             }
             composable(WearRoutes.READINGS) {
@@ -290,6 +294,8 @@ private fun WearNavContent(navController: androidx.navigation.NavHostController)
                 )
             }
             composable(WearRoutes.SETTINGS) { SettingsScreen() }
+            composable(WearRoutes.STATUS) { tk.glucodata.ui.screens.StatusScreen() }
+            composable(WearRoutes.STATS) { tk.glucodata.ui.screens.StatsScreen() }
             composable(WearRoutes.EXCHANGE) { ExchangeScreen() }
         }
     }

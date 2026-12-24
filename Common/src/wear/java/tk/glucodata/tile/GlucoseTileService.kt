@@ -2,6 +2,9 @@ package tk.glucodata.tile
 
 import android.content.ComponentName
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Typeface
 import androidx.concurrent.futures.CallbackToFutureAdapter
 import androidx.wear.protolayout.ActionBuilders
 import androidx.wear.protolayout.ColorBuilders.argb
@@ -23,8 +26,11 @@ import tk.glucodata.Log
 import tk.glucodata.MainActivity
 import tk.glucodata.Notify
 import tk.glucodata.R
+import tk.glucodata.WearJournalSync
+import tk.glucodata.data.journal.WearJournalIobDisplay
 import tk.glucodata.glucosecomplication.ComplicationRenderer
 import tk.glucodata.glucosecomplication.GlucoseComplicationData
+import java.util.Locale
 
 /**
  * The current glucose on a tile: value, trend arrow, reading time and the recent trace, drawn
@@ -34,6 +40,26 @@ import tk.glucodata.glucosecomplication.GlucoseComplicationData
  * picture is rendered here and handed over as one image resource. Rendering reads history
  * through the native store, so both callbacks do it off the main thread.
  */
+/** Watch-local tile style: 0 trace, 1 large value, 2 value with IOB/COB. */
+object WearTileStyle {
+    private const val PREFS = "wear_tile_style"
+    private const val KEY = "style"
+    const val COUNT = 3
+
+    fun style(context: android.content.Context?): Int =
+        if (context == null) 0 else runCatching {
+            context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE).getInt(KEY, 0)
+        }.getOrDefault(0).coerceIn(0, COUNT - 1)
+
+    fun setStyle(context: android.content.Context, value: Int) {
+        runCatching {
+            context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
+                .edit().putInt(KEY, value.coerceIn(0, COUNT - 1)).apply()
+        }
+        GlucoseTileService.update()
+    }
+}
+
 class GlucoseTileService : TileService() {
 
     /** One rendering: the picture's PNG, or null when there is no reading to show. */
@@ -117,24 +143,60 @@ class GlucoseTileService : TileService() {
         val reading = runCatching { GlucoseComplicationData.currentReading() }.getOrNull()
             ?.takeIf { expectedReadingTimeMillis == null || it.timeMillis == expectedReadingTimeMillis }
         if (reading == null) return Frame()
+        val style = runCatching { WearTileStyle.style(Applic.app) }.getOrDefault(0)
         val bitmap = runCatching {
-            ComplicationRenderer.chartBitmap(
-                width = size.widthPx,
-                height = size.heightPx,
-                isMmol = isMmol,
-                valueText = reading.text,
-                value = reading.value,
-                rate = reading.rate,
-                timeMillis = reading.timeMillis,
-                showArrow = true,
-                showTime = true,
-                inset = false,
-            ) ?: ComplicationRenderer.valueWithArrowBitmap(
-                GlucoseTileFrame.valueSide(size), reading.text, reading.value, reading.rate, isMmol,
-            )
+            when (style) {
+                1, 2 -> {
+                    val side = if (style == 2) GlucoseTileFrame.valueSide(size) else (size.heightPx * 1.5f).toInt()
+                    val base = ComplicationRenderer.valueWithArrowBitmap(
+                        side, reading.text, reading.value, reading.rate, isMmol, icon = style == 1,
+                    )
+                    if (style == 2) withIobCob(base, reading.timeMillis) else base
+                }
+                else -> ComplicationRenderer.chartBitmap(
+                    width = size.widthPx,
+                    height = size.heightPx,
+                    isMmol = isMmol,
+                    valueText = reading.text,
+                    value = reading.value,
+                    rate = reading.rate,
+                    timeMillis = reading.timeMillis,
+                    showArrow = true,
+                    showTime = true,
+                    inset = false,
+                ) ?: ComplicationRenderer.valueWithArrowBitmap(
+                    GlucoseTileFrame.valueSide(size), reading.text, reading.value, reading.rate, isMmol,
+                )
+            }
         }.onFailure { Log.stack(LOG_ID, "render", it) }.getOrNull()
             ?: return Frame()
         return Frame(bitmap.toPng(), bitmap.width, bitmap.height, reading.timeMillis)
+    }
+
+    /** Value tile plus the watch's local IOB/COB line; returns the base tile if none exists. */
+    private fun withIobCob(base: Bitmap, readingTimeMillis: Long): Bitmap {
+        val journal = runCatching { WearJournalSync.journal.value }.getOrNull() ?: return base
+        val display = runCatching {
+            WearJournalIobDisplay.activeOnly(journal, System.currentTimeMillis(), Locale.getDefault())
+        }.getOrNull() ?: return base
+        val line = listOfNotNull(
+            display.iob?.let { "IOB $it U" },
+            display.cob?.let { "COB $it g" },
+        ).joinToString(" · ")
+        if (line.isBlank()) return base
+        val width = base.width
+        val extra = (base.height * 0.22f).toInt().coerceAtLeast(1)
+        val result = Bitmap.createBitmap(width, base.height + extra, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(result)
+        canvas.drawBitmap(base, 0f, 0f, null)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = TEXT_COLOR
+            textAlign = Paint.Align.CENTER
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textSize = extra * 0.70f
+        }
+        canvas.drawText(line, width / 2f, base.height + extra * 0.78f, paint)
+        return result
     }
 
     private fun layout(frame: Frame?, density: Float): LayoutElementBuilders.LayoutElement {
