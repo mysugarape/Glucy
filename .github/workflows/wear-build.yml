@@ -82,6 +82,7 @@ jobs:
         env:
           RUN_NUMBER: ${{ github.run_number }}
           SHORT_SHA: ${{ github.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
           version=$(sed -n "s/^ *appVersionName *= *'\(.*\)'.*/\1/p" Common/build.gradle)
@@ -92,7 +93,7 @@ jobs:
             echo "## Wear build $tag"
             echo
             echo "Commit: $SHORT_SHA"
-            echo "Run: $GITHUB_RUN_URL"
+            echo "Run: $RUN_URL"
             echo
             echo "Wear APK only (arm64, test-signed). Not a store release."
             echo
