@@ -73,3 +73,6 @@ Vordergrunddienst. Diese bleiben.
    `LogType.AUTO_SWITCH` in `DebugSettingsScreen.kt` samt `auto_switch_diag`
    entfernen. Die Datei `logs/auto-switch-diag.log` kann auf den Geräten
    gelöscht werden.
+
+Stand: Bestätigung, Heartbeat, Weckalarm und Diagnose sind eingebaut; der
+Gerätetest durch Dev steht aus.
