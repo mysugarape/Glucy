@@ -327,17 +327,6 @@ private fun clampedViewport(data: WearChartData, start: Long, end: Long): Pair<L
 }
 
 @Composable
-fun ChartScreen() {
-    ScreenScaffold(timeText = { TimeText() }) {
-        Column(Modifier.fillMaxSize().padding(top = 22.dp),
-            horizontalAlignment = Alignment.CenterHorizontally) {
-            tk.glucodata.ui.WearBackButton()
-            InteractiveWearChartPanel(modifier = Modifier.fillMaxWidth().weight(1f))
-        }
-    }
-}
-
-@Composable
 internal fun InteractiveWearChartPanel(
     modifier: Modifier = Modifier,
     initialRangeIndex: Int = 2,

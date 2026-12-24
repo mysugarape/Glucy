@@ -157,7 +157,7 @@ class WatchFacePackageTests(unittest.TestCase):
         }
         self.assertEqual(
             customizable,
-            {"5": "FALSE", "9": "FALSE", "6": "FALSE", "3": "TRUE", "4": "TRUE", "7": "TRUE", "8": "TRUE"},
+            {"5": "FALSE", "9": "FALSE", "6": "FALSE", "3": "TRUE", "4": "TRUE"},
         )
 
     def test_slots_use_only_wff_types_and_render_each(self):
@@ -176,7 +176,7 @@ class WatchFacePackageTests(unittest.TestCase):
                 rendered,
                 f"slot {slot.get('slotId')} must render every supported type",
             )
-        self.assertEqual(seen, 7)
+        self.assertEqual(seen, 5)
 
     def test_no_legacy_large_image_type(self):
         text = (WATCHFACE / "res/raw/watchface.xml").read_text()
@@ -405,7 +405,7 @@ class WatchFacePackageTests(unittest.TestCase):
             slots["4"].find("DefaultProviderPolicy").get("defaultSystemProvider"),
             "STEP_COUNT",
         )
-        for slot_id in ("3", "4", "7", "8"):
+        for slot_id in ("3", "4"):
             slot = slots[slot_id]
             x, y = int(slot.get("x")), int(slot.get("y"))
             w, h = int(slot.get("width")), int(slot.get("height"))
@@ -413,32 +413,21 @@ class WatchFacePackageTests(unittest.TestCase):
                 for py in (y, y + h):
                     self.assertLessEqual((px - 225)**2 + (py - 225)**2, 225**2, slot_id)
             self.assertGreaterEqual(h, 46)
-            if slot_id in ("3", "4"):
-                self.assertGreaterEqual(w, 128)
-                self.assertGreaterEqual(h, 66)
-                chart_bottom = int(slots["9"].get("y")) + int(slots["9"].get("height"))
-                self.assertGreater(chart_bottom - y, 0)
-                self.assertLessEqual(chart_bottom - y, 14)
-                self.assertGreaterEqual(y + h, 400)
-                # Editor outlines stay inside the bezel too.
-                for px in (x - 2, x + w + 2):
-                    for py in (y - 2, y + h + 2):
-                        self.assertLessEqual((px - 225)**2 + (py - 225)**2, 225**2, slot_id)
-                self.assertIn("PHOTO_IMAGE", slot.get("supportedTypes"))
-                image = slot.find("Complication[@type='PHOTO_IMAGE']/PartImage")
-                self.assertEqual((image.get("width"), image.get("height")), (str(w), str(h)))
-                self.assertEqual(image.find("Image").get("resource"), "[COMPLICATION.PHOTO_IMAGE]")
-                self.assertIn("RANGED_VALUE", slot.get("supportedTypes"))
-                self.assertIn("GOAL_PROGRESS", slot.get("supportedTypes"))
-            else:
-                self.assertEqual(slot.find("DefaultProviderPolicy").get("defaultSystemProvider"), "EMPTY")
-                self.assertLess(y, int(slots["5"].get("y")))
-                self.assertLessEqual(y + h, int(slots["5"].get("y")))
-                self.assertLessEqual(w / h, 1.5)
-                # The editor's visible outline must clear the time glyphs.
-                self.assertTrue(x + w <= 140 or x >= 310)
-                self.assertGreaterEqual(y, 70)
-                self.assertTrue(x + w <= int(slots["6"].get("x")) or x >= int(slots["6"].get("x")) + int(slots["6"].get("width")))
+            self.assertGreaterEqual(w, 128)
+            self.assertGreaterEqual(h, 66)
+            chart_bottom = int(slots["9"].get("y")) + int(slots["9"].get("height"))
+            self.assertGreater(chart_bottom - y, 0)
+            self.assertLessEqual(chart_bottom - y, 14)
+            self.assertGreaterEqual(y + h, 400)
+            for px in (x - 2, x + w + 2):
+                for py in (y - 2, y + h + 2):
+                    self.assertLessEqual((px - 225)**2 + (py - 225)**2, 225**2, slot_id)
+            self.assertIn("PHOTO_IMAGE", slot.get("supportedTypes"))
+            image = slot.find("Complication[@type='PHOTO_IMAGE']/PartImage")
+            self.assertEqual((image.get("width"), image.get("height")), (str(w), str(h)))
+            self.assertEqual(image.find("Image").get("resource"), "[COMPLICATION.PHOTO_IMAGE]")
+            self.assertIn("RANGED_VALUE", slot.get("supportedTypes"))
+            self.assertIn("GOAL_PROGRESS", slot.get("supportedTypes"))
         self.assertEqual(slots["6"].find("DefaultProviderPolicy").get("defaultSystemProvider"), "DAY_AND_DATE")
         self.assertNotIn("[DAY_OF_WEEK_S]", ET.tostring(face, encoding="unicode"))
 
@@ -480,8 +469,6 @@ class WatchFacePackageTests(unittest.TestCase):
             self.assertEqual(image.find("Image").get("resource"), "[COMPLICATION.SMALL_IMAGE]")
             self.assertIsNotNone(long_text.find("Compare[@expression='hasTitle']/Group/PartText"))
             self.assertIsNotNone(long_text.find("Default/PartText"))
-        for slot_id in ("7", "8"):
-            self.assertIsNone(slots[slot_id].find(".//Expression[@name='combinedJournal']"))
 
     def test_slot_tap_bounds_do_not_overlap(self):
         face = parse(WATCHFACE / "res/raw/watchface.xml")
@@ -517,10 +504,9 @@ class WatchFacePackageTests(unittest.TestCase):
         self.assertEqual(
             families, {"ibm_plex_sans_light", "ibm_plex_sans_bold"}
         )
-        # The clock is Light and smaller than the Bold glucose value,
-        # so the reading wins the glance.
-        clock = next(face.iter("TimeText")).find("Font")
-        self.assertEqual(clock.get("family"), "ibm_plex_sans_light")
+        # The gradient clock uses the Bold family; small extras use Light.
+        clock = next(f for f in face.iter("Font") if f.get("size") == "78")
+        self.assertEqual(clock.get("family"), "ibm_plex_sans_bold")
         header = (ROOT / "Common/src/wear/java/tk/glucodata/glucosecomplication/BundledFaceValueDataSourceService.kt").read_text()
         self.assertIn("R.font.ibm_plex_sans_var", header)
         self.assertIn("bundledFaceTypeface(plex, 700)", header)
@@ -535,8 +521,14 @@ class WatchFacePackageTests(unittest.TestCase):
         self.assertEqual(variant.get("mode"), "AMBIENT")
         self.assertLess(int(variant.get("value")), 255)
         self.assertGreater(int(variant.get("value")), 0)
-        clock_variant = next(face.iter("TimeText")).find("Variant")
+        ambient_clock = next(p for p in face.iter("PartText") if p.get("alpha") == "0")
+        clock_variant = ambient_clock.find("Variant")
+        self.assertEqual(clock_variant.get("mode"), "AMBIENT")
         self.assertLess(int(clock_variant.get("value")), 255)
+        gradient_groups = [g for g in face.iter("Group") if g.get("name", "").startswith("clockGrad")]
+        self.assertEqual(len(gradient_groups), 3)
+        for group in gradient_groups:
+            self.assertEqual(group.find("Variant").get("value"), "0")
 
     def test_cached_reading_caption_and_arrow_do_not_freeze_relative_age(self):
         data = (

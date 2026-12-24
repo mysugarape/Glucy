@@ -4,34 +4,24 @@
     android:height="450dp"
     android:viewportWidth="450"
     android:viewportHeight="450">
-    <path
-        android:fillColor="#FF000000"
-        android:pathData="M225,0a225,225 0 1,0 0.001,0z" />
-    <!-- Time, light -->
-    <path
-        android:fillColor="#FFCFD8DC"
-        android:pathData="M155,34h140v26h-140z" />
-    <!-- Glucose value, bold, with the arrow beside it -->
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M119,139h142v52h-142z" />
-    <path
-        android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="10"
-        android:pathData="M276,174 L313,145 M288,145 L315,145 L315,172" />
+    <!-- Active cockpit background -->
+    <path android:fillColor="#FF070B10" android:pathData="M225,0a225,225 0 1,0 0.001,0z" />
+    <!-- Dot raster hint -->
+    <path android:fillColor="#FF1D2B3A" android:pathData="M58,58h4v4h-4z M116,58h4v4h-4z M174,58h4v4h-4z M232,58h4v4h-4z M290,58h4v4h-4z M348,58h4v4h-4z M58,116h4v4h-4z M348,116h4v4h-4z M58,174h4v4h-4z M348,174h4v4h-4z M58,232h4v4h-4z M348,232h4v4h-4z M58,290h4v4h-4z M348,290h4v4h-4z M58,348h4v4h-4z M348,348h4v4h-4z" />
+    <!-- Big gradient digits (Mint to yellow), masked in the live face -->
+    <path android:fillColor="#FF4FD18B" android:pathData="M118,48h214v62h-214z" />
+    <!-- Glucose value, bold, with trend arrow -->
+    <path android:fillColor="#FFFFFFFF" android:pathData="M119,143h142v52h-142z" />
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="10"
+        android:pathData="M276,178 L313,149 M288,149 L315,149 L315,176" />
     <!-- Target-range band behind the chart -->
-    <path
-        android:fillColor="#334E8A55"
-        android:pathData="M58,228h334v74h-334z" />
-    <path
-        android:strokeColor="#FF69F0AE"
-        android:strokeWidth="7"
+    <path android:fillColor="#334E8A55" android:pathData="M58,228h334v74h-334z" />
+    <path android:strokeColor="#FF69F0AE" android:strokeWidth="7"
         android:pathData="M58,322 L140,250 L225,292 L310,222 L392,280" />
     <!-- Bottom slots, inward from the bezel -->
-    <path
-        android:fillColor="#FFB0BEC5"
-        android:pathData="M112,369h92v22h-92z" />
-    <path
-        android:fillColor="#FFB0BEC5"
-        android:pathData="M246,369h92v22h-92z" />
+    <path android:fillColor="#FFB0BEC5" android:pathData="M112,369h92v22h-92z" />
+    <path android:fillColor="#FFB0BEC5" android:pathData="M246,369h92v22h-92z" />
+    <!-- Footer: weather and seconds -->
+    <path android:fillColor="#FF9FB0C4" android:pathData="M160,404h50v7h-50z" />
+    <path android:fillColor="#FF8FC7FF" android:pathData="M252,404h16v7h-16z" />
 </vector>

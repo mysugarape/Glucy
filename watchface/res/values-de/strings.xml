@@ -7,4 +7,24 @@
     <string name="steps_slot_label">Schritte</string>
     <string name="date_slot_label">Datum</string>
     <string name="additional_slot_label">Komplikationen</string>
+    <string name="color_label">Akzentfarbe</string>
+    <string name="color_blue">Cockpit-Blau</string>
+    <string name="color_mint">Mint</string>
+    <string name="color_amber">Bernstein</string>
+    <string name="color_rose">Rosé</string>
+    <string name="color_mono">Einfarbig</string>
+    <string name="gradient_label">Ziffernverlauf</string>
+    <string name="gradient_mint">Mint zu Gelb</string>
+    <string name="gradient_blue">Blau zu Violett</string>
+    <string name="gradient_warm">Bernstein zu Rot</string>
+    <string name="background_label">Hintergrund</string>
+    <string name="background_dots">Punktraster</string>
+    <string name="background_plain">Schlicht</string>
+    <string name="background_deep">Tiefblau</string>
+    <string name="aod_label">Always-on-Stil</string>
+    <string name="aod_dimmed">Gedimmt</string>
+    <string name="aod_sparse">Sparsam</string>
+    <string name="show_seconds_label">Sekunden anzeigen</string>
+    <string name="show_weather_label">Wetter anzeigen</string>
+    <string name="show_raster_label">Punktraster anzeigen</string>
 </resources>
