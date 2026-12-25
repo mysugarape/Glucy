@@ -20,10 +20,13 @@ package and would break silently again:
   validation token + update receiver), not as a standalone sideload;
 - typography is the app's IBM Plex Sans as static Light/Bold files,
   the clock lighter than the value, and ambient mode dims the value
-  and clock;
+  and clock without transition animation;
 - Halo keeps its fixed dial, date, weather and calendar slots, and the
   editable IOB/COB mini rings plus battery/steps footer stay within the
-  round bezel.
+  round bezel;
+- ambient mode shows a complete ring plus date, weather, mini rings,
+  calendar and footer at low alpha on pure black, with no animated or
+  continuously updating elements.
 """
 
 from pathlib import Path
@@ -388,7 +391,10 @@ class WatchFacePackageTests(unittest.TestCase):
         self.assertIn("[WEATHER.TEMPERATURE]", text)
         self.assertIn("%s · %d°", text)
         weather = next(p for p in face.iter("PartText") if p.get("y") == "89")
-        self.assertEqual(weather.find("Variant").get("value"), "0")
+        weather_variant = weather.find("Variant")
+        self.assertEqual(weather_variant.get("mode"), "AMBIENT")
+        self.assertGreater(int(weather_variant.get("value")), 0)
+        self.assertLessEqual(int(weather_variant.get("value")), 255)
 
     def test_calendar_slot_uses_next_event_and_stays_clean(self):
         face = parse(WATCHFACE / "res/raw/watchface.xml")
@@ -401,7 +407,7 @@ class WatchFacePackageTests(unittest.TestCase):
         x, y, w, h = (int(slot.get(k)) for k in ("x", "y", "width", "height"))
         self.assertTrue(inside_bezel(x, y, w, h, margin=2))
         self.assertGreater(y, 380)
-        self.assertEqual(slot.find("Variant").get("value"), "0")
+        self.assertGreater(int(slot.find("Variant").get("value")), 0)
         text = slot.find("Complication[@type='SHORT_TEXT']/PartText/Text")
         self.assertEqual(text.get("align"), "CENTER")
         self.assertEqual(text.get("ellipsis"), "TRUE")
@@ -421,7 +427,7 @@ class WatchFacePackageTests(unittest.TestCase):
             x, y, w, h = (int(slot.get(k)) for k in ("x", "y", "width", "height"))
             self.assertTrue(inside_bezel(x, y, w, h, margin=2), slot_id)
             self.assertGreaterEqual(y, 400)
-            self.assertEqual(slot.find("Variant").get("value"), "0")
+            self.assertGreater(int(slot.find("Variant").get("value")), 0)
             has_title = slot.find("Complication[@type='SHORT_TEXT']/Condition/Expressions/Expression[@name='hasTitle']")
             self.assertEqual(has_title.text, '[COMPLICATION.TITLE] != ""')
             compare = slot.find("Complication[@type='SHORT_TEXT']/Condition/Compare/PartText/Text/Font/Template")
@@ -444,12 +450,12 @@ class WatchFacePackageTests(unittest.TestCase):
             self.assertEqual(slot.get("supportedTypes"), "SHORT_TEXT EMPTY")
             x, y, w, h = (int(slot.get(k)) for k in ("x", "y", "width", "height"))
             self.assertTrue(inside_bezel(x, y, w, h, margin=2), slot_id)
-            self.assertEqual(slot.find("Variant").get("value"), "0")
+            self.assertGreater(int(slot.find("Variant").get("value")), 0)
             template = slot.find("Complication[@type='SHORT_TEXT']/PartText/Text/Font/Template")
             self.assertEqual(template.text, "%s")
             self.assertEqual(template.find("Parameter").get("expression"), "[COMPLICATION.TEXT]")
         group = next(g for g in face.iter("Group") if g.get("name") == "haloRings")
-        self.assertEqual(group.find("Variant").get("value"), "0")
+        self.assertGreater(int(group.find("Variant").get("value")), 0)
         xml_group = ET.tostring(group, encoding="unicode")
         self.assertIn("#e68fc7ff", xml_group)  # IOB blue ring
         self.assertIn("#e6ffb774", xml_group)  # COB amber ring
@@ -504,8 +510,14 @@ class WatchFacePackageTests(unittest.TestCase):
         self.assertIn("bundledFaceTypeface(plex, 600)", header)
         self.assertIn("Build.VERSION.SDK_INT >= Build.VERSION_CODES.P", header)
 
-    def test_ambient_dims_value_and_clock_and_hides_decor(self):
+    def test_ambient_keeps_details_complete_ring_and_instant_transitions(self):
         face = parse(WATCHFACE / "res/raw/watchface.xml")
+        scene = face.find("Scene")
+        background = scene.find("Variant")
+        self.assertEqual(background.get("mode"), "AMBIENT")
+        self.assertEqual(background.get("target"), "backgroundColor")
+        self.assertEqual(background.get("value"), "#ff000000")
+
         slot = slots_by_id(face)["5"]
         photo = next(c for c in slot.findall("Complication") if c.get("type") == "PHOTO_IMAGE")
         variant = photo.find("PartImage/Variant")
@@ -523,11 +535,33 @@ class WatchFacePackageTests(unittest.TestCase):
         self.assertEqual(clock_variant.get("mode"), "AMBIENT")
         self.assertLess(int(clock_variant.get("value")), 255)
         self.assertGreater(int(clock_variant.get("value")), 0)
+
         for slot_id in ("6", "7", "8", "9", "3", "4"):
-            self.assertEqual(slots_by_id(face)[slot_id].find("Variant").get("value"), "0", slot_id)
+            ambient_variant = slots_by_id(face)[slot_id].find("Variant")
+            self.assertEqual(ambient_variant.get("mode"), "AMBIENT", slot_id)
+            self.assertGreater(int(ambient_variant.get("value")), 0, slot_id)
+            self.assertLessEqual(int(ambient_variant.get("value")), 255, slot_id)
+
         backdrop = next(g for g in face.iter("Group") if g.get("name") == "haloBackdrop")
         self.assertEqual(backdrop.find("Variant").get("value"), "0")
         self.assertEqual([g for g in face.iter("Group") if g.get("name", "").startswith("clockGrad")], [])
+
+        ring = next(g for g in face.iter("Group") if g.get("name") == "ambientRing")
+        self.assertEqual(ring.get("alpha"), "0")
+        self.assertEqual(ring.find("Variant").get("value"), "255")
+        self.assertIsNone(ring.find("PartDraw/Arc"))
+        ellipse = ring.find("PartDraw/Ellipse")
+        self.assertEqual(
+            (ellipse.get("x"), ellipse.get("y"), ellipse.get("width"), ellipse.get("height")),
+            ("121", "114", "208", "208"),
+        )
+        self.assertIsNotNone(ellipse.find("Stroke"))
+
+        self.assertEqual(list(face.iter("PartAnimatedImage")), [])
+        self.assertEqual(list(face.iter("AnimationController")), [])
+        self.assertEqual(list(face.iter("SecondHand")), [])
+        for ambient_variant in face.iter("Variant"):
+            self.assertEqual(ambient_variant.get("duration"), "0.0", ambient_variant.attrib)
 
     def test_cached_reading_caption_and_arrow_do_not_freeze_relative_age(self):
         data = (

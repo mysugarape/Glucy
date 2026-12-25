@@ -73,10 +73,17 @@ labels. The static files were instantiated from the app's variable
 font (`Common/src/main/res/font/ibm_plex_sans_var.ttf`, SIL Open Font
 License 1.1, named in the fonts' name tables).
 
-Active mode shows the full Halo composition. Ambient mode drops the
-backdrop, date, weather, twin rings, calendar and footer, and keeps
-only the time plus the dimmed Halo dial. The dial tap opens
-JugglucoNG; the other slots use their own provider's tap action.
+Active mode shows the full Halo composition. Ambient mode keeps the
+same information in a quiet, low-power form: a pure black background,
+the dimmed Halo dial and clock, a complete thin ring behind the dial
+(so the open gauge arc does not look cut off), and readable date,
+weather, steps, calendar, battery and twin IOB/COB rings at reduced
+alpha. The large backdrop stays off. All ambient changes use zero
+transition duration, and the face has no animations, seconds or extra
+wake timers; Wear OS updates the ambient clock once per minute. When
+the system Always-on setting is off, none of the ambient-only elements
+show. The dial tap opens JugglucoNG; the other slots use their own
+provider's tap action.
 
 ## Build
 

@@ -40,10 +40,24 @@ Sideload installiert.
 
 ### Ambient und Bedienung
 
-Immer-An-Zeit zeigt nur Uhrzeit und den gedimmten Halo-Dial; Hintergrund,
-Datum, Wetter, Mini-Ringe, Kalender und Fußzeile sind aus. Bearbeitbar
-sind IOB, COB, Batterie und Schritte; Dial, Datum, Wetter und Kalender
-bleiben fest. Ein Tipp auf den Dial öffnet JugglucoNG.
+Immer-An-Zeit ist eine Systemoption. Ist sie eingeschaltet, zeigt Halo
+einen rein schwarzen Hintergrund, Uhrzeit und den gedimmten Halo-Dial.
+Ein dünner, vollständiger Ring liegt im Ambient hinter dem Dial und
+schließt die offene Lücke des aktiven Zielbogens; der Ring wirkt also
+nicht abgeschnitten. Datum, Wetter, Schritte, Batterie, Kalender und
+die Mini-Ringe für IOB und COB bleiben mit reduzierter Deckkraft lesbar
+bzw. erkennbar. Der große Hintergrund mit Raster und Glühen bleibt aus.
+
+Alle Ambient-Wechsel haben `duration="0.0"`, damit beim Wechsel keine
+Übergangsanimation flackert oder zusätzliche Bilder braucht. Das Blatt
+hat keine Animationen, keine Sekunden und keine eigenen Weck-Timer; die
+Uhrzeit aktualisiert Wear OS im Ambient einmal pro Minute. Die
+Komplikationen nutzen die System- bzw. Push-Aktualisierung (Glukose bei
+neuen Werten, IOB/COB höchstens alle 300 Sekunden). Ist Always-on im
+System aus, werden die Ambient-Elemente nie sichtbar und der aktive
+Aufbau bleibt unverändert. Bearbeitbar sind IOB, COB, Batterie und
+Schritte; Dial, Datum, Wetter und Kalender bleiben fest. Ein Tipp auf
+den Dial öffnet JugglucoNG.
 
 ### Prüfung: Meridian, Porcelain, Aurora im selben APK
 
@@ -116,10 +130,22 @@ Delivery stays on Watch Face Push through
 
 ### Ambient and interaction
 
-Always-on shows only the time and the dimmed Halo dial; backdrop, date,
-weather, mini rings, calendar and footer are hidden. IOB, COB, battery
-and steps are editable; the dial, date, weather and calendar line stay
-fixed. Tapping the dial opens JugglucoNG.
+Always-on is a system option. When it is on, Halo shows a pure black
+background, the dimmed clock and the dimmed Halo dial. A thin complete
+ring sits behind the dial in ambient mode and closes the open gap of the
+active target arc, so the ring does not look cut off. Date, weather,
+steps, battery, calendar and the twin IOB/COB rings remain visible and
+readable at reduced alpha. The large backdrop with raster and glow stays
+off.
+
+All ambient changes use `duration="0.0"` so no transition animation
+flickers or needs extra frames. The face has no animations, seconds or
+face-owned wake timers; Wear OS refreshes the ambient clock once per
+minute. Complications use system or push updates (glucose on new
+readings, IOB/COB at most every 300 seconds). When system Always-on is
+off, the ambient-only elements never show and the active layout is
+unchanged. IOB, COB, battery and steps are editable; the dial, date,
+weather and calendar line stay fixed. Tapping the dial opens JugglucoNG.
 
 ### Check: Meridian, Porcelain, Aurora in the same APK
 
