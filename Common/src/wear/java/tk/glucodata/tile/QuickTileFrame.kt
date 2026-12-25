@@ -22,6 +22,12 @@ internal object QuickTileFrame {
     private const val GAP_X = 0.05f
     private const val GAP_Y = 0.04f
 
+    // Glass header pill above the first row; tapping it opens the editor.
+    private const val HEADER_LEFT = 0.28f
+    private const val HEADER_RIGHT = 0.72f
+    private const val HEADER_TOP = 0.06f
+    private const val HEADER_BOTTOM = 0.13f
+
     data class Size(val widthPx: Int, val heightPx: Int)
 
     /** Cell bounds as fractions of the tile image (0..1). */
@@ -56,6 +62,9 @@ internal object QuickTileFrame {
         }
         return result
     }
+
+    /** Header pill bounds as fractions of the tile image; opens the quick-tile editor. */
+    fun header(): Cell = Cell(HEADER_LEFT, HEADER_TOP, HEADER_RIGHT, HEADER_BOTTOM)
 
     /** Horizontal and vertical gap between cells, as fractions of the tile. */
     fun gap(): Pair<Float, Float> = GAP_X to GAP_Y

@@ -1,24 +1,38 @@
 package tk.glucodata.tile
 
 import android.app.Activity
+import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
+import tk.glucodata.MainActivity
 import tk.glucodata.R
+import tk.glucodata.ui.PendingNavigation
+import tk.glucodata.ui.WearRoutes
 
 /**
  * Invisible one-tap receiver for the quick-add tile. The tile passes the cell
  * index, this activity logs that fixed value through the journal outbox and
- * finishes at once with a short confirmation toast.
+ * finishes at once with a short confirmation toast. The header pill passes
+ * [SLOT_EDITOR] instead and opens the quick-tile editor in the app.
  */
 class QuickAddActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val slot = intent?.getIntExtra(EXTRA_SLOT, -1) ?: -1
+        if (slot == SLOT_EDITOR) {
+            openEditor()
+            finish()
+            overridePendingTransition(0, 0)
+            return
+        }
         val value = QuickTileConfigLookup.value(this, slot)
         if (value != null) {
             val ok = runCatching { QuickAddTileConfig.createEntry(value) }.getOrDefault(false)
             val message = if (ok) {
-                getString(R.string.quick_tile_added, QuickAddTileConfig.formatValue(value))
+                getString(
+                    R.string.quick_tile_added,
+                    value.label + " " + QuickAddTileConfig.formatValue(value),
+                )
             } else {
                 getString(R.string.quick_tile_failed)
             }
@@ -28,8 +42,20 @@ class QuickAddActivity : Activity() {
         overridePendingTransition(0, 0)
     }
 
+    private fun openEditor() {
+        runCatching {
+            startActivity(
+                Intent(this, MainActivity::class.java)
+                    .putExtra(PendingNavigation.EXTRA_ROUTE, WearRoutes.QUICK_TILE),
+            )
+        }
+    }
+
     companion object {
         const val EXTRA_SLOT = "slot"
+
+        /** Slot marker for the header pill: open the editor instead of logging a value. */
+        const val SLOT_EDITOR = -2
     }
 }
 

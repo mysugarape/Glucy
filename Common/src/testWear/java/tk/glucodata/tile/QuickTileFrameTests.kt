@@ -56,6 +56,25 @@ class QuickTileFrameTests {
         }
     }
 
+    @Test fun headerPillFitsTheRoundTopAboveTheFirstRow() {
+        val density = 2f
+        val screenDp = 192f
+        val size = QuickTileFrame.size(192, 192, density)
+        val header = QuickTileFrame.header()
+        listOf(
+            header.left to header.top,
+            header.right to header.top,
+            header.left to header.bottom,
+            header.right to header.bottom,
+        ).forEach { (x, y) ->
+            val dx = (x - 0.5f) * size.widthPx / density
+            val dy = (y - 0.5f) * size.heightPx / density
+            assertTrue("header corner (${x},${y}) must fit the round tile", hypot(dx, dy) <= screenDp / 2f + 1f)
+        }
+        assertTrue("header sits above the first cell", header.bottom < QuickTileFrame.cells(4).first().top)
+        assertTrue("header is centred", kotlin.math.abs((header.left + header.right) / 2f - 0.5f) < 0.001f)
+    }
+
     @Test fun versionChangesWithTheBitmap() {
         val a = QuickTileFrame.version(byteArrayOf(1, 2, 3))
         val b = QuickTileFrame.version(byteArrayOf(1, 2, 4))
