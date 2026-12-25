@@ -178,6 +178,17 @@ object HistoryRepositoryAccess {
             .onFailure { Log.stack(TAG, "storeMissingHistoryBatchBlocking failed", it) }
             .getOrNull()
 
+    fun storeMissingHistoryBatchWithRawBlocking(
+        sensorSerial: String,
+        timestamps: LongArray,
+        valuesMgdl: FloatArray,
+        rawValuesMgdl: FloatArray,
+    ): LongArray? =
+        runCatching {
+            bridge?.storeMissingHistoryBatchWithRawBlocking(sensorSerial, timestamps, valuesMgdl, rawValuesMgdl)
+        }.onFailure { Log.stack(TAG, "storeMissingHistoryBatchWithRawBlocking failed", it) }
+            .getOrNull()
+
     fun getDeletedHistoryTimestampsForSensorOrNull(
         sensorSerial: String,
         startTime: Long,

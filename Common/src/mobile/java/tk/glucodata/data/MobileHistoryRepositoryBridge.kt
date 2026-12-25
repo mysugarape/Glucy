@@ -70,6 +70,15 @@ object MobileHistoryRepositoryBridge : HistoryRepositoryBridge {
         valuesMgdl: FloatArray,
     ): LongArray? = HistoryRepository.storeMissingHistoryBatchBlocking(sensorSerial, timestamps, valuesMgdl)
 
+    override fun storeMissingHistoryBatchWithRawBlocking(
+        sensorSerial: String,
+        timestamps: LongArray,
+        valuesMgdl: FloatArray,
+        rawValuesMgdl: FloatArray,
+    ): LongArray? = HistoryRepository.storeMissingHistoryBatchWithRawBlocking(
+        sensorSerial, timestamps, valuesMgdl, rawValuesMgdl,
+    )
+
     override fun storeHistoryBatchWithSourceBlocking(
         sensorSerial: String,
         timestamps: LongArray,

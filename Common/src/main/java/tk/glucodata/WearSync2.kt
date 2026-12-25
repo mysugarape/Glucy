@@ -13,6 +13,7 @@ import tk.glucodata.drivers.aidex.AiDexManagedSensorIdentityAdapter
 import tk.glucodata.drivers.libre3.Libre3Persistence
 import tk.glucodata.drivers.icanhealth.ICanHealthDriver
 import tk.glucodata.Log.doLog
+import tk.glucodata.wear.WatchCatchup
 import tk.glucodata.wear.WearHistoryRepair
 
 /**
@@ -56,6 +57,10 @@ object WearSync2 {
     private const val SOURCE_ORIGIN_TRAILER = 0x4F524731 // ORG1
     private const val REPAIR_TICKET_TRAILER = 0x48525431 // HRT1
     private const val ICAN_LIFECYCLE_TRAILER = 0x49434C31 // ICL1
+    private const val CATCHUP_TICKET_TRAILER = 0x48435431 // HCT1
+    // Marks a phone-requested watch catch-up reply. Older receivers ignore this
+    // previously unused bit and still ingest ordinary chunks unchanged.
+    private const val FLAG_WATCH_CATCHUP = 32
     private const val TAIL_TRIPLES = 8
     private const val PUSH_THROTTLE_MS = 45_000L
     // A sensor runs for weeks; a 24h horizon meant the watch could never show
@@ -67,6 +72,10 @@ object WearSync2 {
     // the watch may be missing history, and pure waste otherwise — it was being
     // re-sent on every app open and every calibration edit.
     private const val DEEP_SERVE_MIN_INTERVAL_MS = 30L * 60L * 1000L
+    private const val WATCH_CATCHUP_MAX_ATTEMPTS = 3
+    private const val WATCH_CATCHUP_CHECK_MS = 30_000L
+    private const val WATCH_CATCHUP_IDLE_MS = 60_000L
+    private const val WATCH_CATCHUP_MAX_AGE_MS = 10L * 60L * 1000L
     private const val MGDL_PER_MMOL = 18.0182
 
     /** Context the arrow needs; matches what the display surfaces use. */
@@ -98,9 +107,25 @@ object WearSync2 {
     private var repairContinuation: ScheduledFuture<*>? = null
     private val repairScheduled = AtomicBoolean(false)
 
+    // Phone-side watch catch-up state; touched only by the sync executor.
+    private var pendingWatchCatchup: PendingWatchCatchup? = null
+    private var watchCatchupRetry: ScheduledFuture<*>? = null
+
     private class RepairReply(val nodeId: String, val request: WearHistoryRepair.Exchange) {
         val offered = LinkedHashMap<String, Set<Long>>()
     }
+
+    private class CatchupReply(val nodeId: String, val ticket: Long)
+
+    private data class PendingWatchCatchup(
+        val nodeId: String,
+        val ticket: Long,
+        val fromSecBySerial: Map<String, Long>,
+        val endSec: Long,
+        val attempts: Int,
+        val expiresAtMs: Long,
+        val lastActivityMs: Long,
+    )
 
     // ---- phone side ----
 
@@ -439,6 +464,79 @@ object WearSync2 {
         )
     }
 
+    @JvmStatic
+    fun onWatchCatchupRequest(data: ByteArray?, nodeId: String?) {
+        if (!Applic.isWearable || nodeId.isNullOrBlank()) return
+        val request = WatchCatchup.decode(data) ?: return
+        executor.execute {
+            runCatching {
+                if (!wearCompanionEnabled()) return@execute
+                MessageSender.noteWearHistoryRequester(nodeId)
+                serveWatchCatchup(nodeId, request)
+            }.onFailure { Log.stack(LOG_ID, "onWatchCatchupRequest", it) }
+        }
+    }
+
+    private fun serveWatchCatchup(nodeId: String, request: WatchCatchup.Request) {
+        val nowSec = System.currentTimeMillis() / 1000L
+        val floorSec = sanitizeFrom(0L)
+        val endSec = minOf(request.endSec, nowSec)
+        val reply = CatchupReply(nodeId, request.ticket)
+        fun wireValue(mgdl: Float): Long = Math.round(mgdl * 10.0)
+        for ((requestedSerial, requestedFrom) in request.fromSecBySerial) {
+            val serial = existingSensorNameFor(requestedSerial) ?: requestedSerial
+            if (!SensorIdentity.isUsableSensorId(serial)) continue
+            val fromSec = maxOf(requestedFrom, floorSec).coerceAtMost(endSec)
+            val points = runCatching {
+                NotificationHistorySource.getRawHistory(fromSec * 1000L, serial)
+            }.getOrElse {
+                Log.stack(LOG_ID, "serveWatchCatchup read $serial", it)
+                return
+            }.filter {
+                val sec = it.timestamp / 1000L
+                it.timestamp > 0L && sec in fromSec..endSec &&
+                    GlucoseValuePlausibility.isPlausibleMgdl(it.value)
+            }.sortedBy { it.timestamp }.distinctBy { it.timestamp / 1000L }
+            if (points.isEmpty()) continue
+            val triples = LongArray(points.size * 3)
+            points.forEachIndexed { index, point ->
+                triples[index * 3] = point.timestamp / 1000L
+                triples[index * 3 + 1] = wireValue(point.value)
+                triples[index * 3 + 2] = point.rawValue
+                    .takeIf { GlucoseValuePlausibility.isPlausibleMgdl(it) }
+                    ?.let { wireValue(it) } ?: 0L
+            }
+            val libre3Grid = Applic.app?.let {
+                runCatching { Libre3Persistence.historyGrid(it, serial) }.getOrDefault(0L)
+            } ?: 0L
+            val total = points.size
+            var index = 0
+            while (index < total) {
+                val count = minOf(MAX_TRIPLES_PER_CHUNK, total - index)
+                val final = index + count >= total
+                if (!sendChunk(
+                        serial, triples, index, count, final, libre3Grid, false, false,
+                        null, null, 0L, null, catchup = reply,
+                    )
+                ) {
+                    Log.w(LOG_ID, "watch catchup stopped for $serial at $index/$total")
+                    return
+                }
+                index += count
+            }
+        }
+        val completionSerial = request.fromSecBySerial.keys.asSequence()
+            .map { existingSensorNameFor(it) ?: it }
+            .firstOrNull { SensorIdentity.isUsableSensorId(it) } ?: return
+        val completion = encodeChunk(
+            serial = completionSerial, triples = LongArray(0), offset = 0, count = 0,
+            final = true, libre3Grid = 0L, includeSealedTrailer = false, freezeEnabled = false,
+            sealedMgdl10 = null, sealedViewModes = null, catchupTicket = request.ticket,
+        )
+        val delivered = MessageSender.sendHistoryRepairTo(nodeId, WearMessagePath.SYNC2_CHUNK, completion)
+        if (doLog) Log.i(LOG_ID, "watch catchup served sensors=${request.fromSecBySerial.size} completed=$delivered")
+    }
+
     private fun serveSince(
         fromSec: Long, allowTailInterleave: Boolean = false, liveTail: Boolean = false,
     ): Boolean {
@@ -593,6 +691,7 @@ object WearSync2 {
         val sourceOrigin: Long = 0L,
         val repairTicket: Long = 0L,
         val iCanLifecycle: WearICanLifecycle? = null,
+        val catchupTicket: Long = 0L,
     )
 
     private fun sendChunk(
@@ -610,17 +709,21 @@ object WearSync2 {
         repair: RepairReply?,
         watchLiveEnd: Boolean = false,
         iCanLifecycle: WearICanLifecycle? = null,
+        catchup: CatchupReply? = null,
     ): Boolean {
         val data = encodeChunk(
             serial, triples, offset, count, final, libre3Grid, includeSealedTrailer, freezeEnabled,
             sealedMgdl10, sealedViewModes, sourceOrigin, repair?.request?.ticket ?: 0L,
-            advertiseRepair = !Applic.isWearable && repair == null,
+            advertiseRepair = !Applic.isWearable && repair == null && catchup == null,
             watchLiveEnd = watchLiveEnd,
             iCanLifecycle = iCanLifecycle,
+            catchupTicket = catchup?.ticket ?: 0L,
         )
-        return if (repair == null) MessageSender.sendSyncMessageAwait(
-            WearMessagePath.SYNC2_CHUNK, data, timeoutSeconds = 5L,
-        ) else MessageSender.sendHistoryRepairTo(repair.nodeId, WearMessagePath.SYNC2_CHUNK, data)
+        return when {
+            repair != null -> MessageSender.sendHistoryRepairTo(repair.nodeId, WearMessagePath.SYNC2_CHUNK, data)
+            catchup != null -> MessageSender.sendHistoryRepairTo(catchup.nodeId, WearMessagePath.SYNC2_CHUNK, data)
+            else -> MessageSender.sendSyncMessageAwait(WearMessagePath.SYNC2_CHUNK, data, timeoutSeconds = 5L)
+        }
     }
 
     /** Version 1 peers already ignore ordinary zero-count chunks. */
@@ -666,6 +769,7 @@ object WearSync2 {
         advertiseRepair: Boolean = false,
         watchLiveEnd: Boolean = false,
         iCanLifecycle: WearICanLifecycle? = null,
+        catchupTicket: Long = 0L,
     ): ByteArray {
         val canonical = SensorIdentity.canonicalSensorId(serial) ?: serial
         val serialBytes = canonical.toByteArray(Charsets.UTF_8)
@@ -681,12 +785,14 @@ object WearSync2 {
         val originBytes = if (sourceOrigin > 0L) 12 else 0
         val ticketBytes = if (repairTicket != 0L) 12 else 0
         val lifecycleBytes = if (iCanLifecycle != null) 20 else 0
-        val buf = ByteBuffer.allocate(5 + serialBytes.size + count * 16 + libre3TrailerBytes + sealedTrailerBytes + originBytes + ticketBytes + lifecycleBytes)
+        val catchupBytes = if (catchupTicket != 0L) 12 else 0
+        val buf = ByteBuffer.allocate(5 + serialBytes.size + count * 16 + libre3TrailerBytes + sealedTrailerBytes + originBytes + ticketBytes + lifecycleBytes + catchupBytes)
         buf.put(VERSION.toByte())
         val flags = (if (final) 1 else 0) or
             (if (repairTicket != 0L) WearHistoryRepair.FLAG_REPAIR else 0) or
             (if (advertiseRepair) WearHistoryRepair.FLAG_REPAIR_CAPABLE else 0) or
-            (if (watchLiveEnd && final && count > 0 && repairTicket == 0L) FLAG_WATCH_LIVE_END else 0)
+            (if (catchupTicket != 0L) FLAG_WATCH_CATCHUP else 0) or
+            (if (watchLiveEnd && final && count > 0 && repairTicket == 0L && catchupTicket == 0L) FLAG_WATCH_LIVE_END else 0)
         buf.put(flags.toByte())
         buf.putShort(count.toShort())
         buf.put(serialBytes.size.toByte())
@@ -726,6 +832,7 @@ object WearSync2 {
         if (repairTicket != 0L) buf.putInt(REPAIR_TICKET_TRAILER).putLong(repairTicket)
         // Last so existing peers still decode every earlier trailer.
         if (iCanLifecycle != null) buf.putInt(ICAN_LIFECYCLE_TRAILER).putLong(iCanLifecycle.startMs).putLong(iCanLifecycle.expectedEndMs)
+        if (catchupTicket != 0L) buf.putInt(CATCHUP_TICKET_TRAILER).putLong(catchupTicket)
         return buf.array()
     }
 
@@ -738,6 +845,7 @@ object WearSync2 {
         var sourceOrigin = 0L
         var repairTicket = 0L
         var iCanLifecycle: WearICanLifecycle? = null
+        var catchupTicket = 0L
         while (pos + 4 <= buf.limit()) {
             when (buf.getInt(pos)) {
                 LIBRE3_GRID_TRAILER -> {
@@ -767,11 +875,14 @@ object WearSync2 {
                     sealedEntries = entries
                     pos = end
                 }
-                SOURCE_ORIGIN_TRAILER, REPAIR_TICKET_TRAILER -> {
+                SOURCE_ORIGIN_TRAILER, REPAIR_TICKET_TRAILER, CATCHUP_TICKET_TRAILER -> {
                     if (pos + 12 > buf.limit()) break
                     val value = buf.getLong(pos + 4)
-                    if (buf.getInt(pos) == SOURCE_ORIGIN_TRAILER) sourceOrigin = value
-                    else repairTicket = value
+                    when (buf.getInt(pos)) {
+                        SOURCE_ORIGIN_TRAILER -> sourceOrigin = value
+                        REPAIR_TICKET_TRAILER -> repairTicket = value
+                        else -> catchupTicket = value
+                    }
                     pos += 12
                 }
                 ICAN_LIFECYCLE_TRAILER -> {
@@ -790,6 +901,7 @@ object WearSync2 {
             sourceOrigin = sourceOrigin,
             repairTicket = repairTicket,
             iCanLifecycle = iCanLifecycle,
+            catchupTicket = catchupTicket,
         )
     }
 
@@ -896,6 +1008,129 @@ object WearSync2 {
         val floor = nowSec - BACKFILL_HORIZON_SEC
         return if (deep || lastSec <= 0L) floor
         else (lastSec - INCREMENTAL_OVERLAP_SEC).coerceIn(floor, nowSec)
+    }
+
+    internal fun catchupSerialKey(serial: String): String =
+        (SensorIdentity.canonicalSensorId(serial) ?: serial).lowercase(java.util.Locale.ROOT)
+
+    /**
+     * Phone reachability changed. A newly reachable watch gets one bounded
+     * catch-up request; losing the peer cancels any half-finished request so
+     * the local-owner exemption cannot outlive the transfer.
+     */
+    internal fun onPhonePeersChanged(reachableIds: Set<String>, addedIds: Set<String>) {
+        if (Applic.isWearable) return
+        executor.execute {
+            runCatching {
+                val pending = pendingWatchCatchup
+                if (pending != null && pending.nodeId !in reachableIds) {
+                    if (doLog) Log.i(LOG_ID, "watch catchup cancelled: peer lost")
+                    clearWatchCatchup()
+                }
+                if (addedIds.isEmpty() || !wearCompanionEnabled()) return@runCatching
+                val target = addedIds.firstOrNull(::watchPeerReachable) ?: addedIds.first()
+                val active = pendingWatchCatchup
+                if (active == null || active.nodeId != target) {
+                    requestWatchCatchupLocked(target, 0)
+                }
+            }.onFailure { Log.stack(LOG_ID, "onPhonePeersChanged catchup", it) }
+        }
+    }
+
+    private fun watchPeerReachable(nodeId: String): Boolean =
+        MessageSender.getMessageSender()?.nodes?.any { it.id == nodeId } == true
+
+    private fun nextWatchCatchupTicket(): Long =
+        UUID.randomUUID().mostSignificantBits.takeIf { it != 0L } ?: 1L
+
+    private fun requestWatchCatchupLocked(nodeId: String, previousAttempts: Int) {
+        if (Applic.isWearable || !wearCompanionEnabled()) return
+        if (previousAttempts >= WATCH_CATCHUP_MAX_ATTEMPTS) {
+            clearWatchCatchup()
+            return
+        }
+        val nowMs = System.currentTimeMillis()
+        val nowSec = nowMs / 1000L
+        val serials = serveSerials(includeWarmupICan = false)
+        if (serials.isEmpty()) return
+        val fromBySerial = LinkedHashMap<String, Long>()
+        for (serial in serials.take(MAX_SERVED_SENSORS)) {
+            val latestMs = runCatching { HistorySyncAccess.getLatestTimestampForSensor(serial) }.getOrDefault(0L)
+            fromBySerial[serial] = incrementalFromSec(nowSec, latestMs / 1000L, deep = false)
+        }
+        if (fromBySerial.isEmpty()) return
+        val ticket = nextWatchCatchupTicket()
+        val request = WatchCatchup.Request(ticket, nowSec, fromBySerial)
+        val data = runCatching { WatchCatchup.encode(request) }.getOrNull() ?: return
+        watchCatchupRetry?.cancel(false)
+        watchCatchupRetry = null
+        pendingWatchCatchup = PendingWatchCatchup(
+            nodeId = nodeId,
+            ticket = ticket,
+            fromSecBySerial = fromBySerial.mapKeys { (serial, _) -> catchupSerialKey(serial) },
+            endSec = nowSec,
+            attempts = previousAttempts + 1,
+            expiresAtMs = nowMs + WATCH_CATCHUP_MAX_AGE_MS,
+            lastActivityMs = nowMs,
+        )
+        scheduleWatchCatchupRetry(ticket)
+        val delivered = MessageSender.sendHistoryRepairTo(nodeId, WearMessagePath.SYNC2_REQ, data)
+        if (doLog) {
+            Log.i(
+                LOG_ID,
+                "watch catchup requested sensors=${fromBySerial.size} attempt=${previousAttempts + 1} transport=$delivered",
+            )
+        }
+        if (!delivered) clearWatchCatchup()
+    }
+
+    private fun scheduleWatchCatchupRetry(ticket: Long) {
+        watchCatchupRetry?.cancel(false)
+        watchCatchupRetry = executor.schedule({
+            watchCatchupRetry = null
+            runCatching { checkWatchCatchupRetry(ticket) }
+                .onFailure { Log.stack(LOG_ID, "watch catchup retry", it) }
+        }, WATCH_CATCHUP_CHECK_MS, TimeUnit.MILLISECONDS)
+    }
+
+    private fun checkWatchCatchupRetry(ticket: Long) {
+        val pending = pendingWatchCatchup ?: return
+        if (pending.ticket != ticket) return
+        val now = System.currentTimeMillis()
+        if (now - pending.lastActivityMs < WATCH_CATCHUP_IDLE_MS) {
+            scheduleWatchCatchupRetry(ticket)
+            return
+        }
+        if (now >= pending.expiresAtMs || pending.attempts >= WATCH_CATCHUP_MAX_ATTEMPTS ||
+            !watchPeerReachable(pending.nodeId)
+        ) {
+            if (doLog) {
+                Log.i(
+                    LOG_ID,
+                    "watch catchup stopped after idle: attempt=${pending.attempts} reachable=${watchPeerReachable(pending.nodeId)}",
+                )
+            }
+            clearWatchCatchup()
+            return
+        }
+        val nodeId = pending.nodeId
+        val attempts = pending.attempts
+        if (doLog) Log.i(LOG_ID, "watch catchup idle, retrying attempt=${attempts + 1}")
+        clearWatchCatchup()
+        requestWatchCatchupLocked(nodeId, attempts)
+    }
+
+    private fun clearWatchCatchup() {
+        pendingWatchCatchup = null
+        watchCatchupRetry?.cancel(false)
+        watchCatchupRetry = null
+    }
+
+    private fun finishWatchCatchup(nodeId: String?, ticket: Long) {
+        val pending = pendingWatchCatchup ?: return
+        if (pending.nodeId != nodeId || pending.ticket != ticket) return
+        if (doLog) Log.i(LOG_ID, "watch catchup completed")
+        clearWatchCatchup()
     }
 
     /** A standard handshake already runs after routine sync requests and on reconnect. */
@@ -1094,6 +1329,7 @@ object WearSync2 {
             }
             val final = flags and 1 != 0
             val repair = flags and WearHistoryRepair.FLAG_REPAIR != 0
+            val catchupFlag = flags and FLAG_WATCH_CATCHUP != 0
             val count = buf.short.toInt() and 0xFFFF
             val serialLen = buf.get().toInt() and 0xFF
             val serialBytes = ByteArray(serialLen); buf.get(serialBytes)
@@ -1115,7 +1351,30 @@ object WearSync2 {
             val trailerAt = triplesStart + count * 16
             if (trailerAt > buf.limit()) return
             val trailers = decodeTrailers(buf, trailerAt, count)
+            var catchup = false
+            if (catchupFlag) {
+                if (Applic.isWearable) return
+                val pending = pendingWatchCatchup ?: return
+                val floorSec = pending.fromSecBySerial[catchupSerialKey(serial)] ?: return
+                if (nodeId != pending.nodeId || trailers.catchupTicket != pending.ticket) return
+                val nowMs = System.currentTimeMillis()
+                if (nowMs >= pending.expiresAtMs) {
+                    clearWatchCatchup()
+                    return
+                }
+                if (count > 0 && (0 until count).any {
+                        val sec = buf.getLong(triplesStart + 16 * it)
+                        sec < floorSec || sec > pending.endSec
+                    }
+                ) return
+                pendingWatchCatchup = pending.copy(lastActivityMs = nowMs)
+                catchup = true
+            }
             if (count == 0) {
+                if (catchup && final) {
+                    finishWatchCatchup(nodeId, trailers.catchupTicket)
+                    return
+                }
                 // Metadata-only ordinary chunks cannot create a native history shell,
                 // change current sensor selection, write samples, or start repair.
                 if (Applic.isWearable && final && !repair &&
@@ -1173,7 +1432,10 @@ object WearSync2 {
             val localOwner = readsLocallyOverride ?: SensorOwnershipRuntime.readsLocally(serial)
             val managedWatchImport = Applic.isWearable &&
                 SensorIdentity.usesNativeDirectStreamShell(serial)
-            if (localOwner && !managedWatchImport) {
+            // A verified catch-up chunk is the one exact case allowed past the
+            // local-owner guard: it only fills vacant phone minutes and never
+            // takes over the live sensor or touches native storage.
+            if (localOwner && !managedWatchImport && !catchup) {
                 if (sealedChanged) UiRefreshBus.requestSyncedDataRefresh()
                 if (doLog) Log.i(LOG_ID, "ignored chunk for $serial: this device is reading it (sealedChanged=$sealedChanged)")
                 return
@@ -1204,7 +1466,7 @@ object WearSync2 {
                 written++
             }
             var nativeStored = 0
-            if (written > 0 && mirrorNative) {
+            if (written > 0 && mirrorNative && !catchup) {
                 val sourceOrigin = if (Applic.isWearable) peerShellOrigin(trailers.sourceOrigin, nativeSecs[0]) else 0L
                 nativeStored = Natives.importWearGlucoseStreamBatchWithRawTemp(
                     nativeSecs.copyOf(written),
@@ -1224,37 +1486,49 @@ object WearSync2 {
             if (Applic.isWearable && nativeStored > 0 && nodeId != null) {
                 WearReceipts.history(nodeId, System.currentTimeMillis())
             }
+            var catchupInserted = 0
             if (written > 0 && !Applic.isWearable) {
-                val newest = written - 1
-                // Only the annotated final wire row is live. In particular,
-                // never animate a preceding row when the end row was rejected.
-                if (final && !repair && flags and FLAG_WATCH_LIVE_END != 0 &&
-                    stamps[newest] / 1000L == buf.getLong(triplesStart + (count - 1) * 16)
-                ) {
-                    watchLiveReceipts.note(serial, stamps[newest], System.currentTimeMillis())
-                }
-                HistorySyncAccess.storeSensorHistoryBatchAsync(
-                    serial,
-                    stamps.copyOf(written),
-                    values.copyOf(written),
-                    raws.copyOf(written),
-                )
-                HistorySyncAccess.storeCurrentReadingAsync(
-                    stamps[newest],
-                    values[newest],
-                    raws[newest],
-                    0f,
-                    serial,
-                )
-                emitExchangeOutputsForSyncedReading(
-                    serial,
-                    stamps[newest],
-                    values[newest],
-                )
-                // Local BLE writers wake the native Nightscout uploader directly;
-                // watch-synced readings bypass them, so wake after writing native points.
-                if (nativeStored > 0) {
-                    NightscoutUploadWake.afterLiveNativeWrite("wear-sync2", stamps[newest])
+                if (catchup) {
+                    val inserted = HistoryRepositoryAccess.storeMissingHistoryBatchWithRawBlocking(
+                        serial,
+                        stamps.copyOf(written),
+                        values.copyOf(written),
+                        raws.copyOf(written),
+                    )
+                    catchupInserted = inserted?.size ?: 0
+                    if (doLog) Log.i(LOG_ID, "catchup stored $catchupInserted/$written missing readings for $serial")
+                } else {
+                    val newest = written - 1
+                    // Only the annotated final wire row is live. In particular,
+                    // never animate a preceding row when the end row was rejected.
+                    if (final && !repair && flags and FLAG_WATCH_LIVE_END != 0 &&
+                        stamps[newest] / 1000L == buf.getLong(triplesStart + (count - 1) * 16)
+                    ) {
+                        watchLiveReceipts.note(serial, stamps[newest], System.currentTimeMillis())
+                    }
+                    HistorySyncAccess.storeSensorHistoryBatchAsync(
+                        serial,
+                        stamps.copyOf(written),
+                        values.copyOf(written),
+                        raws.copyOf(written),
+                    )
+                    HistorySyncAccess.storeCurrentReadingAsync(
+                        stamps[newest],
+                        values[newest],
+                        raws[newest],
+                        0f,
+                        serial,
+                    )
+                    emitExchangeOutputsForSyncedReading(
+                        serial,
+                        stamps[newest],
+                        values[newest],
+                    )
+                    // Local BLE writers wake the native Nightscout uploader directly;
+                    // watch-synced readings bypass them, so wake after writing native points.
+                    if (nativeStored > 0) {
+                        NightscoutUploadWake.afterLiveNativeWrite("wear-sync2", stamps[newest])
+                    }
                 }
             }
             if (Applic.isWearable && written > 0 && !localOwner && !repair) {
@@ -1269,10 +1543,12 @@ object WearSync2 {
                 // selection yet the served sensor is adopted, so a watch
                 // still gets off a dead sensor after a swap ("No data"
                 // with fresh chunks landing in the new one).
-                if (!localOwner && !repair) WearSensorSelectionSync.alignCurrentSensor(fallback = serial)
+                if (!localOwner && !repair && !catchup) WearSensorSelectionSync.alignCurrentSensor(fallback = serial)
             }
-            if ((!repair && written > 0) || nativeStored > 0 || sealedChanged) UiRefreshBus.requestSyncedDataRefresh()
-            if (doLog) Log.i(LOG_ID, "ingested $written/$count triples for $serial final=$final")
+            if ((!repair && !catchup && written > 0) || nativeStored > 0 || sealedChanged || catchupInserted > 0) {
+                UiRefreshBus.requestSyncedDataRefresh()
+            }
+            if (doLog) Log.i(LOG_ID, "ingested $written/$count triples for $serial final=$final catchup=$catchup")
         }.onFailure { Log.stack(LOG_ID, "onChunk", it) }
     }
 

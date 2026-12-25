@@ -685,10 +685,19 @@ class HistoryRepository internal constructor(private val database: HistoryDataba
             sensorSerial: String,
             timestamps: LongArray,
             valuesMgdl: FloatArray,
+        ): LongArray? = storeMissingHistoryBatchWithRawBlocking(
+            sensorSerial, timestamps, valuesMgdl, FloatArray(timestamps.size),
+        )
+
+        fun storeMissingHistoryBatchWithRawBlocking(
+            sensorSerial: String,
+            timestamps: LongArray,
+            valuesMgdl: FloatArray,
+            rawValuesMgdl: FloatArray,
         ): LongArray? {
             var stored = LongArray(0)
             val outcome = storeHistoryBatch(
-                sensorSerial, timestamps, valuesMgdl, FloatArray(timestamps.size),
+                sensorSerial, timestamps, valuesMgdl, rawValuesMgdl,
                 GlucoseReadingSource.SENSOR, emptyList(), preserveExistingBuckets = true,
                 onStored = { readings -> stored = readings.map(HistoryReading::timestamp).toLongArray() },
             )

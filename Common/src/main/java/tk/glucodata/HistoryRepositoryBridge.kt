@@ -57,6 +57,14 @@ interface HistoryRepositoryBridge {
         valuesMgdl: FloatArray,
     ): LongArray? = null
 
+    /** Missing-only variant that keeps the raw lane of each inserted reading. */
+    fun storeMissingHistoryBatchWithRawBlocking(
+        sensorSerial: String,
+        timestamps: LongArray,
+        valuesMgdl: FloatArray,
+        rawValuesMgdl: FloatArray,
+    ): LongArray? = storeMissingHistoryBatchBlocking(sensorSerial, timestamps, valuesMgdl)
+
     fun storeHistoryBatchWithSourceBlocking(
         sensorSerial: String,
         timestamps: LongArray,

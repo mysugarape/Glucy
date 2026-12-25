@@ -168,6 +168,9 @@ class MessageReceiver: WearableListenerService() {
                     AutoSensorSwitch.provisionIfNeeded(messageEvent.sourceNodeId)
                     // Answer the handshake with this build's protocol version.
                     MessageSender.sendProtocol(messageEvent.sourceNodeId)
+                } else {
+                    // The phone asks the watch for bounded history missed while offline.
+                    WearSync2.onWatchCatchupRequest(data, messageEvent.sourceNodeId)
                 }
             }
             WearMessagePath.SYNC2_CHUNK -> {

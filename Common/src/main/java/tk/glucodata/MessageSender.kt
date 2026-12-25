@@ -150,6 +150,10 @@ class MessageSender(val activity: Context):CapabilityClient.OnCapabilityChangedL
                         scope.launch { runCatching { WearJournalSync.flushPending() } }
                     }
                 }
+            } else {
+                // Ask a newly reachable watch for readings stored while the
+                // phone was away, and cancel a stale request when it disappears.
+                WearSync2.onPhonePeersChanged(reachableIds, reachableIds - previousIds)
             }
             // Negotiate along with discovery traffic, including when the phone
             // re-enables sync and a watch reading locally has no history request.
@@ -495,6 +499,7 @@ companion object {
         messagesender?.nodes = emptySet()
         messagesender?.nexttimes = LongArray(0)
         if (isWearable) WearSync2.onRepairPeersChanged(emptySet())
+        else WearSync2.onPhonePeersChanged(emptySet(), emptySet())
         val now = System.currentTimeMillis()
         if (now - wearableApiUnavailableLoggedAt >= WEAR_API_UNAVAILABLE_LOG_INTERVAL_MS) {
             val detail = th?.message ?: "API_UNAVAILABLE"
@@ -585,6 +590,7 @@ companion object {
         val sender = messagesender ?: return
         messagesender = null
         if (isWearable) WearSync2.onRepairPeersChanged(emptySet())
+        else WearSync2.onPhonePeersChanged(emptySet(), emptySet())
         runCatching {
             sender.nodes = emptySet()
             sender.nexttimes = LongArray(0)
