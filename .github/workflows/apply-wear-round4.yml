@@ -1,0 +1,29 @@
+name: TEMP apply wear round4 patch
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    if: contains(github.event.head_commit.message, 'TEMP apply wear round4 patch')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Apply patch and push
+        run: |
+          set -euo pipefail
+          curl -fsSL https://glucy-ziffernblatt-vorschlaege-vq1cja-preview.freebuff.site/wear-round4.patch.gz -o /tmp/wear-round4.patch.gz
+          gzip -dc /tmp/wear-round4.patch.gz > /tmp/wear-round4.patch
+          git apply --index /tmp/wear-round4.patch
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git rm .github/workflows/apply-wear-round4.yml
+          git commit -m 'feat(wear): edge-to-edge main screen, Halo dial and redesigned tiles'
+          git push
