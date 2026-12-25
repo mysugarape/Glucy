@@ -57,6 +57,7 @@ internal fun wearRouteForExternal(requested: String): String? = when (requested)
     "sensor" -> WearRoutes.SENSOR
     "calibrate", "calibrations" -> WearRoutes.CALIBRATIONS
     "exchange" -> WearRoutes.EXCHANGE
+    WearRoutes.QUICK_TILE -> WearRoutes.QUICK_TILE
     else -> null
 }
 
