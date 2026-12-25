@@ -395,7 +395,7 @@ private fun drawWellenChart(
     for (hour in 1 until WELLEN_TILE_RANGE_HOURS) {
         val gx = left + width * hour / WELLEN_TILE_RANGE_HOURS
         canvas.drawLine(gx, top, gx, bottom, gridPaint)
-        canvas.drawLine(gx, bottom, gx, bottom + 3.4f, strokePaint(WellenDesign.CHROME, 1f).apply { alpha = 52 })
+        canvas.drawLine(gx, bottom, gx, bottom + 3.4f, chartStroke(WellenDesign.CHROME, 1f).apply { alpha = 52 })
     }
 
     // Target band in the ring's mint with dashed limit lines.
@@ -461,10 +461,10 @@ private fun drawWellenChart(
                 intArrayOf(withAlpha(latestColor, 0x8C), withAlpha(latestColor, 0x00)),
                 floatArrayOf(0f, 1f), Shader.TileMode.CLAMP)
         })
-        canvas.drawCircle(dotX, dotY, 4.6f, fillPaint(0xE607121F.toInt()))
-        canvas.drawCircle(dotX, dotY, 4.6f, strokePaint(latestColor, 2f))
-        canvas.drawCircle(dotX, dotY, 2.2f, fillPaint(latestColor))
-        canvas.drawCircle(dotX, dotY, 0.9f, fillPaint(0xFFFFFFFF.toInt()))
+        canvas.drawCircle(dotX, dotY, 4.6f, chartFill(0xE607121F.toInt()))
+        canvas.drawCircle(dotX, dotY, 4.6f, chartStroke(latestColor, 2f))
+        canvas.drawCircle(dotX, dotY, 2.2f, chartFill(latestColor))
+        canvas.drawCircle(dotX, dotY, 0.9f, chartFill(0xFFFFFFFF.toInt()))
     } else {
         // Without history the panel still shows the Wellen wave language.
         val wave = Path().apply {
@@ -489,8 +489,8 @@ private fun drawWellenChart(
                     intArrayOf(withAlpha(latestColor, 0x70), withAlpha(latestColor, 0x00)),
                     floatArrayOf(0f, 1f), Shader.TileMode.CLAMP)
             })
-            canvas.drawCircle(dotX, dotY, 3f, fillPaint(latestColor))
-            canvas.drawCircle(dotX, dotY, 1.2f, fillPaint(0xFFFFFFFF.toInt()))
+            canvas.drawCircle(dotX, dotY, 3f, chartFill(latestColor))
+            canvas.drawCircle(dotX, dotY, 1.2f, chartFill(0xFFFFFFFF.toInt()))
         }
     }
     canvas.restore()
@@ -540,3 +540,15 @@ private fun traceShader(top: Float, bottom: Float): LinearGradient {
 
 private fun withAlpha(color: Int, alpha: Int): Int =
     (color and 0x00FFFFFF) or ((alpha.coerceIn(0, 255)) shl 24)
+
+private fun chartFill(color: Int): Paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    style = Paint.Style.FILL
+    this.color = color
+}
+
+private fun chartStroke(color: Int, width: Float): Paint =
+    Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = width
+        this.color = color
+    }
