@@ -1,4 +1,4 @@
-"""Structural checks for the Halo Watch Face Format package in watchface/.
+"""Structural checks for the Wellen Amber Watch Face Format package in watchface/.
 
 These run in the plain-Python CI job (no Android SDK), so they cannot
 replace the aapt2 build in the compile job or on-watch testing. What
@@ -12,8 +12,9 @@ package and would break silently again:
 - every shipped locale has the watch-face strings;
 - the build script agrees with the manifest on version and SDK
   levels, and with Common/build.gradle on the target SDK;
-- the Halo dial uses the dedicated bundled provider and its bitmap
-  carries the ring, target band, state, value and arrow;
+- the Wellen dial uses the dedicated bundled provider and its bitmap
+  carries the wave backdrop, spectrum ring, Reiter marker, state, value
+  and arrow;
 - the complication data carries the reading's deadline, so an expired
   value cannot stay on the face;
 - the face is delivered by Watch Face Push (bundled default face +
@@ -21,12 +22,12 @@ package and would break silently again:
 - typography is the app's IBM Plex Sans as static Light/Bold files,
   the clock lighter than the value, and ambient mode dims the value
   and clock without transition animation;
-- Halo keeps its fixed dial, date, weather and calendar slots, and the
-  editable IOB/COB mini rings plus battery/steps footer stay within the
-  round bezel;
-- ambient mode shows a complete ring plus date, weather, mini rings,
-  calendar and footer at low alpha on pure black, with no animated or
-  continuously updating elements.
+- Wellen keeps its fixed dial, date, weather and calendar slots, and the
+  editable IOB/COB values in the top line plus battery/steps slots stay
+  within the round bezel;
+- ambient mode dims the dial and keeps clock, date, weather, IOB/COB,
+  calendar, steps and battery readable, with no animated or continuously
+  updating elements.
 """
 
 from pathlib import Path
@@ -147,9 +148,9 @@ class WatchFacePackageTests(unittest.TestCase):
     def test_watch_face_info_is_editable_without_category(self):
         info = parse(WATCHFACE / "res/xml/watch_face_info.xml")
         self.assertEqual(info.find("Preview").get("value"), "@drawable/preview")
-        # Editable is on so the IOB/COB rings and battery/steps footer can be
-        # changed in the editor; the dial, date, weather and calendar stay fixed
-        # at their Halo providers.
+        # Editable is on so the IOB/COB values in the top line and the
+        # battery/steps values in the tile and disc can be changed in the
+        # editor; the dial, date, weather and calendar stay fixed.
         self.assertEqual(info.find("Editable").get("value"), "true")
         self.assertIsNone(info.find("Category"))
         face = parse(WATCHFACE / "res/raw/watchface.xml")
@@ -228,7 +229,7 @@ class WatchFacePackageTests(unittest.TestCase):
                 f"{service} does not offer {provider_type}",
             )
 
-    def test_halo_dial_uses_wide_multisensor_provider_and_450_bitmap(self):
+    def test_wellen_dial_uses_wide_multisensor_provider_and_450_bitmap(self):
         face = parse(WATCHFACE / "res/raw/watchface.xml")
         slot = slots_by_id(face)["5"]
         self.assertEqual(
@@ -246,32 +247,49 @@ class WatchFacePackageTests(unittest.TestCase):
         provider = (
             ROOT / "Common/src/wear/java/tk/glucodata/glucosecomplication/BundledFaceValueDataSourceService.kt"
         ).read_text()
-        self.assertIn("bundledFaceHaloBitmap(values", provider)
-        self.assertIn("BUNDLED_FACE_HALO_SIZE = 450", provider)
-        self.assertIn("HALO_RING_RADIUS = 168f", provider)
-        self.assertIn("HALO_ARC_START = 170f", provider)
-        self.assertIn("HALO_ARC_SWEEP = 260f", provider)
+        self.assertIn("bundledFaceWellenBitmap(values", provider)
+        self.assertIn("BUNDLED_FACE_DIAL_SIZE = 450", provider)
+        self.assertIn("WELLEN_RING_RADIUS = 180f", provider)
+        self.assertIn("WELLEN_ARC_START = 152f", provider)
+        self.assertIn("WELLEN_ARC_SWEEP = 236f", provider)
         self.assertIn("Natives::targetlow", provider)
         self.assertIn("Natives::targethigh", provider)
 
-    def test_halo_target_ring_shows_state_value_unit_and_age(self):
+    def test_wellen_ring_marker_and_palettes_follow_the_value(self):
         provider = (
             ROOT / "Common/src/wear/java/tk/glucodata/glucosecomplication/BundledFaceValueDataSourceService.kt"
         ).read_text()
         for needle in (
-            "HALO_DISC_RADIUS = 128f",
+            "SweepGradient",
+            "WELLEN_MARKER_HALF_SWEEP = 3.8f",
+            "WELLEN_MARKER_GLOW_WIDTH = 31f",
+            "WELLEN_MARKER_CAPSULE_WIDTH = 24f",
+            "WELLEN_MARKER_CORE_WIDTH = 12.5f",
             "R.string.in_range",
             "R.string.high_range",
             "R.string.low_range",
+            "R.string.watchface_event_label",
+            "R.string.watchface_steps_label",
             "MMOL/L",
             "MG/DL",
-            "drawArc(arcBounds",
+            "BUNDLED_FACE_TIR_WINDOW_MS",
+            "timeInRangePercent",
             "GlucoseFormatter.format(low, isMmol)",
             "GlucoseFormatter.format(high, isMmol)",
-            "ComplicationRenderer.drawArrow(canvas, arrowSize",
+            "ComplicationRenderer.drawArrow(canvas, 48f, 48f",
             "R.string.android_auto_minutes_ago",
-            "stateText, cy - 86f",
-            "drawPill(age, cy + 84f",
+            "stateText, pillLeft + 23f",
+            "val pillCenterY = 104f",
+            # Marker, arrow and pill palettes: rose (low and top), mint (in range), amber (high).
+            "0xFFFF7A8A",
+            "0xFFFF8C9B",
+            "0xFFFFB2BC",
+            "0xFF4FD18B",
+            "0xFF7BE0B8",
+            "0xFFAEF7D6",
+            "0xFFFFBE80",
+            "0xFFFFC489",
+            "0xFFFFF4E6",
         ):
             self.assertIn(needle, provider)
 
@@ -379,7 +397,7 @@ class WatchFacePackageTests(unittest.TestCase):
         face = parse(WATCHFACE / "res/raw/watchface.xml")
         slots = slots_by_id(face)
         date = slots["6"]
-        self.assertEqual((date.get("x"), date.get("y")), ("105", "74"))
+        self.assertEqual((date.get("x"), date.get("y")), ("96", "358"))
         self.assertEqual(date.find("DefaultProviderPolicy").get("defaultSystemProvider"), "DAY_AND_DATE")
         self.assertEqual(date.find("DefaultProviderPolicy").get("defaultSystemProviderType"), "SHORT_TEXT")
         self.assertIn("[COMPLICATION.TITLE]", ET.tostring(date, encoding="unicode"))
@@ -387,10 +405,9 @@ class WatchFacePackageTests(unittest.TestCase):
         self.assertNotIn("[DAY_OF_WEEK_S]", ET.tostring(face, encoding="unicode"))
         text = (WATCHFACE / "res/raw/watchface.xml").read_text()
         self.assertIn("[CONFIGURATION.showWeather] == \"TRUE\" && [WEATHER.IS_AVAILABLE]", text)
-        self.assertIn("[WEATHER.CONDITION_NAME]", text)
         self.assertIn("[WEATHER.TEMPERATURE]", text)
-        self.assertIn("%s · %d°", text)
-        weather = next(p for p in face.iter("PartText") if p.get("y") == "89")
+        self.assertIn("%d°", text)
+        weather = next(p for p in face.iter("PartText") if p.get("y") == "191")
         weather_variant = weather.find("Variant")
         self.assertEqual(weather_variant.get("mode"), "AMBIENT")
         self.assertGreater(int(weather_variant.get("value")), 0)
@@ -406,7 +423,8 @@ class WatchFacePackageTests(unittest.TestCase):
         self.assertEqual(policy.get("defaultSystemProviderType"), "SHORT_TEXT")
         x, y, w, h = (int(slot.get(k)) for k in ("x", "y", "width", "height"))
         self.assertTrue(inside_bezel(x, y, w, h, margin=2))
-        self.assertGreater(y, 380)
+        self.assertGreater(y, 320)
+        self.assertLess(y, 360)
         self.assertGreater(int(slot.find("Variant").get("value")), 0)
         text = slot.find("Complication[@type='SHORT_TEXT']/PartText/Text")
         self.assertEqual(text.get("align"), "CENTER")
@@ -415,7 +433,7 @@ class WatchFacePackageTests(unittest.TestCase):
         # The calendar line must not invent an event when the system has none.
         self.assertEqual(len(slot.findall("Complication[@type='EMPTY']")), 1)
 
-    def test_footer_slots_default_to_battery_and_steps_in_bezel(self):
+    def test_battery_and_steps_slots_sit_in_disc_and_tile(self):
         face = parse(WATCHFACE / "res/raw/watchface.xml")
         slots = slots_by_id(face)
         self.assertEqual(slots["3"].find("DefaultProviderPolicy").get("defaultSystemProvider"), "WATCH_BATTERY")
@@ -426,19 +444,18 @@ class WatchFacePackageTests(unittest.TestCase):
             self.assertEqual(slot.get("supportedTypes"), "SHORT_TEXT EMPTY")
             x, y, w, h = (int(slot.get(k)) for k in ("x", "y", "width", "height"))
             self.assertTrue(inside_bezel(x, y, w, h, margin=2), slot_id)
-            self.assertGreaterEqual(y, 400)
             self.assertGreater(int(slot.find("Variant").get("value")), 0)
-            has_title = slot.find("Complication[@type='SHORT_TEXT']/Condition/Expressions/Expression[@name='hasTitle']")
-            self.assertEqual(has_title.text, '[COMPLICATION.TITLE] != ""')
-            compare = slot.find("Complication[@type='SHORT_TEXT']/Condition/Compare/PartText/Text/Font/Template")
-            self.assertEqual(compare.text, "%s %s")
-            default = slot.find("Complication[@type='SHORT_TEXT']/Condition/Default/PartText/Text/Font/Template")
-            self.assertEqual(default.text, "%s")
-        # Taps must not overlap: battery and steps boxes are separated by the
-        # centered dot at x=224..227.
-        self.assertLessEqual(118 + 104, 228)
+            template = slot.find("Complication[@type='SHORT_TEXT']/PartText/Text/Font/Template")
+            self.assertEqual(template.text, "%s")
+            self.assertEqual(template.find("Parameter").get("expression"), "[COMPLICATION.TEXT]")
+        battery = slots["3"]
+        self.assertTrue(180 <= int(battery.get("y")) <= 200)
+        self.assertEqual(int(battery.get("x")) + int(battery.get("width")) // 2, 97)
+        steps = slots["4"]
+        self.assertTrue(370 <= int(steps.get("y")) <= 390)
+        self.assertEqual(int(steps.get("x")) + int(steps.get("width")) // 2, 293)
 
-    def test_twin_mini_rings_hold_iob_and_cob_values(self):
+    def test_top_line_holds_iob_and_cob_values(self):
         face = parse(WATCHFACE / "res/raw/watchface.xml")
         slots = slots_by_id(face)
         for slot_id, provider in (("7", "JournalIobDataSourceService"), ("8", "JournalCobDataSourceService")):
@@ -450,18 +467,18 @@ class WatchFacePackageTests(unittest.TestCase):
             self.assertEqual(slot.get("supportedTypes"), "SHORT_TEXT EMPTY")
             x, y, w, h = (int(slot.get(k)) for k in ("x", "y", "width", "height"))
             self.assertTrue(inside_bezel(x, y, w, h, margin=2), slot_id)
+            self.assertLess(y + h, 90)
             self.assertGreater(int(slot.find("Variant").get("value")), 0)
             template = slot.find("Complication[@type='SHORT_TEXT']/PartText/Text/Font/Template")
             self.assertEqual(template.text, "%s")
             self.assertEqual(template.find("Parameter").get("expression"), "[COMPLICATION.TEXT]")
-        group = next(g for g in face.iter("Group") if g.get("name") == "haloRings")
+        group = next(g for g in face.iter("Group") if g.get("name") == "iobCobLine")
         self.assertGreater(int(group.find("Variant").get("value")), 0)
         xml_group = ET.tostring(group, encoding="unicode")
-        self.assertIn("#e68fc7ff", xml_group)  # IOB blue ring
-        self.assertIn("#e6ffb774", xml_group)  # COB amber ring
-        self.assertIn("#ff1d3148", xml_group)  # track
+        self.assertIn("#ff8fc7ff", xml_group)  # IOB blue label
+        self.assertIn("#ffffb774", xml_group)  # COB amber label
         labels = [f.text for f in group.iter("Font")]
-        self.assertEqual(labels, ["IOB", "COB"])
+        self.assertEqual(labels, ["IOB", "·", "COB"])
 
     def test_slot_tap_bounds_do_not_overlap(self):
         face = parse(WATCHFACE / "res/raw/watchface.xml")
@@ -482,7 +499,7 @@ class WatchFacePackageTests(unittest.TestCase):
                 pair = {first.get("slotId"), second.get("slotId")}
                 self.assertTrue(disjoint(tap_rect(first), tap_rect(second)),
                     f"slot tap areas {pair} must not overlap")
-                # The dial is a transparent 450 px overlay around the ring; its
+                # The dial is a 450 px photo image with the full composition; its
                 # visual box may overlap other slots, the touch areas may not.
                 if "5" not in pair:
                     self.assertTrue(disjoint(rect(first), rect(second)),
@@ -500,7 +517,7 @@ class WatchFacePackageTests(unittest.TestCase):
         )
         clock = next(face.iter("TimeText")).find("Font")
         self.assertEqual(clock.get("family"), "ibm_plex_sans_light")
-        self.assertEqual(clock.get("size"), "36")
+        self.assertEqual(clock.get("size"), "42")
         for clock in face.iter("TimeText"):
             self.assertEqual(clock.get("hourFormat"), "SYNC_TO_DEVICE")
         header = (ROOT / "Common/src/wear/java/tk/glucodata/glucosecomplication/BundledFaceValueDataSourceService.kt").read_text()
@@ -510,7 +527,7 @@ class WatchFacePackageTests(unittest.TestCase):
         self.assertIn("bundledFaceTypeface(plex, 600)", header)
         self.assertIn("Build.VERSION.SDK_INT >= Build.VERSION_CODES.P", header)
 
-    def test_ambient_keeps_details_complete_ring_and_instant_transitions(self):
+    def test_ambient_dims_the_face_without_animations(self):
         face = parse(WATCHFACE / "res/raw/watchface.xml")
         scene = face.find("Scene")
         background = scene.find("Variant")
@@ -542,21 +559,13 @@ class WatchFacePackageTests(unittest.TestCase):
             self.assertGreater(int(ambient_variant.get("value")), 0, slot_id)
             self.assertLessEqual(int(ambient_variant.get("value")), 255, slot_id)
 
-        backdrop = next(g for g in face.iter("Group") if g.get("name") == "haloBackdrop")
-        self.assertEqual(backdrop.find("Variant").get("value"), "0")
-        self.assertEqual([g for g in face.iter("Group") if g.get("name", "").startswith("clockGrad")], [])
-
-        ring = next(g for g in face.iter("Group") if g.get("name") == "ambientRing")
-        self.assertEqual(ring.get("alpha"), "0")
-        self.assertEqual(ring.find("Variant").get("value"), "255")
-        self.assertIsNone(ring.find("PartDraw/Arc"))
-        ellipse = ring.find("PartDraw/Ellipse")
+        line = next(g for g in face.iter("Group") if g.get("name") == "iobCobLine")
+        self.assertEqual(line.find("Variant").get("mode"), "AMBIENT")
+        self.assertGreater(int(line.find("Variant").get("value")), 0)
         self.assertEqual(
-            (ellipse.get("x"), ellipse.get("y"), ellipse.get("width"), ellipse.get("height")),
-            ("57", "70", "336", "336"),
+            [g for g in face.iter("Group") if g.get("name") in ("haloBackdrop", "ambientRing", "haloRings")],
+            [],
         )
-        self.assertIsNotNone(ellipse.find("Stroke"))
-
         self.assertEqual(list(face.iter("PartAnimatedImage")), [])
         self.assertEqual(list(face.iter("AnimationController")), [])
         self.assertEqual(list(face.iter("SecondHand")), [])
