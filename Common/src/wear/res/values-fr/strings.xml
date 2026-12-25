@@ -24,4 +24,6 @@
     <string name="wear_journal_derived_title">Journal : IOB / COB</string>
     <string name="wear_journal_iob">IOB %1$s</string>
     <string name="wear_journal_cob">COB %1$s</string>
+    <string name="watchface_event_label">Événement</string>
+    <string name="watchface_steps_label">Pas</string>
 </resources>
