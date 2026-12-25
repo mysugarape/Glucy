@@ -39,6 +39,7 @@ internal object SettingsSearchAnchors {
     const val PREDICTIVE_ALERTS = "alerts/predictive"
     const val OTHER_ALERTS = "alerts/other"
     const val QUIET_WINDOW = "alerts/quiet-window"
+    const val SLEEP_SILENCE = "alerts/sleep-silence"
     const val TARGET_RANGE = "display-colors/target-range"
     const val RANGE_COLORS = "display-colors/range-colors"
     const val DASHBOARD_DELTA = "display-colors/delta"
@@ -358,6 +359,9 @@ internal object SettingsSearchIndex {
             anchor = SettingsSearchAnchors.OTHER_ALERTS),
         SettingsSearchEntry(R.string.quiet_window_title, ALERTS, Symbols.DoNotDisturbOnFilled, E, route("settings/alerts"),
             anchor = SettingsSearchAnchors.QUIET_WINDOW),
+        SettingsSearchEntry(R.string.sleep_silence_title, ALERTS, Symbols.BedtimeFilled, E, route("settings/alerts"),
+            keywords = listOf(R.string.sleep_silence_summary),
+            anchor = SettingsSearchAnchors.SLEEP_SILENCE),
         SettingsSearchEntry(R.string.preemptive_snooze, ALERTS, Symbols.SnoozeFilled, E, route("settings/alerts"),
             anchor = row(R.string.preemptive_snooze)),
         SettingsSearchEntry(R.string.talker, ALERTS, Symbols.VolumeUpFilled, E, route("settings/alerts/talker"),

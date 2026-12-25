@@ -2958,6 +2958,9 @@ Durch Drücken von „OK“ wird eine Verbindung auf diesem Telefon hergestellt 
     <string name="journal_body_weight_not_set">Nicht festgelegt. Gewichtsabhängige Kurven verwenden ihre Referenzdosis.</string>
     <!-- Alarm quiet window -->
     <string name="quiet_window_title">Ruhefenster</string>
+    <string name="sleep_silence_title">Schlafmodus still</string>
+    <string name="sleep_silence_summary">Alarme warnen dann nicht, solange Do Not Disturb oder der Schlafmodus an ist.</string>
+    <string name="sleep_silence_wear_summary">Alarme warnen dann nicht.</string>
     <string name="quiet_window_active_until">Alarme stumm bis %1$s</string>
     <string name="quiet_window_chip">Stumm bis %1$s</string>
     <string name="quiet_window_mode_title">Während des Fensters</string>

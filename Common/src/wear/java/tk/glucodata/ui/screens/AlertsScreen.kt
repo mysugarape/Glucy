@@ -5,6 +5,7 @@ import androidx.wear.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -18,6 +19,7 @@ import tk.glucodata.alerts.AlertRepository
 import tk.glucodata.alerts.AlertType
 import tk.glucodata.UiRefreshBus
 import tk.glucodata.WearToggleSync
+import tk.glucodata.alerts.SleepSilence
 import tk.glucodata.alerts.SnoozeManager
 import tk.glucodata.ui.CockpitButton
 import tk.glucodata.ui.CockpitButtonStyle
@@ -41,6 +43,9 @@ fun AlertsScreen(
     onOpenTestAlerts: () -> Unit = {},
 ) {
     var revision by remember { mutableIntStateOf(0) }
+    var sleepSilenceEnabled by remember {
+        mutableStateOf(runCatching { SleepSilence.isEnabled() }.getOrDefault(false))
+    }
     val isMmol = remember(revision) { runCatching { Applic.unit == 1 }.getOrDefault(false) }
 
     androidx.compose.runtime.LaunchedEffect(Unit) {
@@ -49,6 +54,18 @@ fun AlertsScreen(
     }
 
     CockpitScreenList(title = stringResource(R.string.alarms)) {
+        item {
+            CockpitSwitchRow(
+                checked = sleepSilenceEnabled,
+                onCheckedChange = { on ->
+                    sleepSilenceEnabled = on
+                    SleepSilence.setEnabled(on)
+                },
+                label = stringResource(R.string.sleep_silence_title),
+                secondaryLabel = stringResource(R.string.sleep_silence_wear_summary),
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 1.dp),
+            )
+        }
         items(AlertType.settingsEntries) { type ->
             val config = remember(type, revision) {
                 runCatching { AlertRepository.loadConfig(type) }.getOrNull()

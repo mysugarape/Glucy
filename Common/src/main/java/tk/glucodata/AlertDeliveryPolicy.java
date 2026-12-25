@@ -76,6 +76,16 @@ public final class AlertDeliveryPolicy {
     }
 
     /**
+     * Sleep silence is an explicit per-device choice. When it is on and Do Not
+     * Disturb (or the system sleep mode that drives it) is active, the whole
+     * alarm is suppressed: no notification, no full-screen window, no sound,
+     * vibration, flash or speech, regardless of the per-alert override.
+     */
+    public static boolean sleepSilenceBlocksAlarm(boolean sleepSilenceEnabled, boolean dndActive) {
+        return sleepSilenceEnabled && dndActive;
+    }
+
+    /**
      * Vibration is cut by the quiet window's notification-only mode and by Do Not
      * Disturb, each on its own. Nothing here looks at the kind: a hypo whose
      * override is on is not blocked, and one whose override is off is.

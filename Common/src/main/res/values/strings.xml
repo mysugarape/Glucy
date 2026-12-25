@@ -3221,6 +3221,9 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="journal_body_weight_not_set">Not set. Weight-indexed curves use their reference dose.</string>
     <!-- Alarm quiet window -->
     <string name="quiet_window_title">Quiet window</string>
+    <string name="sleep_silence_title">Sleep silence</string>
+    <string name="sleep_silence_summary">Alarms will not warn while Do Not Disturb or sleep mode is on.</string>
+    <string name="sleep_silence_wear_summary">Alarms will not warn.</string>
     <string name="quiet_window_active_until">Alarms silent until %1$s</string>
     <string name="quiet_window_chip">Silent until %1$s</string>
     <string name="quiet_window_mode_title">During the window</string>

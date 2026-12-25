@@ -2746,6 +2746,22 @@ public class Notify {
         return AlertDeliveryPolicy.isDoNotDisturbActive(filter);
     }
 
+    /**
+     * Sleep silence: the per-device option meets the current Do Not Disturb /
+     * sleep mode. Reading the interruption filter needs no extra permission.
+     */
+    private boolean isSleepSilenceActive() {
+        if (!tk.glucodata.alerts.SleepSilence.isEnabled()) {
+            return false;
+        }
+        final boolean dndActive = isDoNotDisturbActive();
+        final boolean blocks = AlertDeliveryPolicy.sleepSilenceBlocksAlarm(true, dndActive);
+        if (doLog) {
+            Log.i(LOG_ID, "sleep silence: enabled=true dnd=" + dndActive + " blocks=" + blocks);
+        }
+        return blocks;
+    }
+
     private synchronized void playringhier(Ringtone ring, int duration, boolean sound, boolean flash, boolean vibrate,
             boolean disturb, int kind) {
         playringhier(new AlertSoundHandle(ring, null, resolveSoundTitle(null, ring)),
@@ -2857,10 +2873,12 @@ public class Notify {
         // sound and does not vibrate. One decision for both, so one cannot slip past
         // the other (#902). The notification itself is not an effect and stays.
         final boolean dndActive = isDoNotDisturbActive();
+        final boolean sleepSilence = AlertDeliveryPolicy.sleepSilenceBlocksAlarm(
+                tk.glucodata.alerts.SleepSilence.isEnabled(), dndActive);
         final boolean dndBlocksEffects = AlertDeliveryPolicy.dndBlocksEffects(dndActive, disturb);
         if (doLog) {
             Log.i(LOG_ID, "dnd: active=" + dndActive + " override=" + disturb + " blocksEffects="
-                    + dndBlocksEffects + " kind=" + kind);
+                    + dndBlocksEffects + " sleepSilence=" + sleepSilence + " kind=" + kind);
         }
 
         // Stop the previous alarm before claiming focus for this one: its stop callback
@@ -2870,8 +2888,8 @@ public class Notify {
         doTurnFocuson();
         // final int[] curfilter={-1};
         final boolean glucosealarm = AlertDeliveryPolicy.shouldSpeakGlucose(kind);
-        // Speech is sound: a quiet window and Do Not Disturb silence it too.
-        final boolean speechSilenced = quietSilencesSound || dndBlocksEffects;
+        // Speech is sound: a quiet window, Do Not Disturb and sleep silence silence it too.
+        final boolean speechSilenced = quietSilencesSound || dndBlocksEffects || sleepSilence;
         if (!DontTalk) {
             if (glucosealarm && VoiceAudioTrigger.isAlarmSpeechEnabled(app) && !speechSilenced) {
                 final CurrentDisplaySource.Snapshot current = resolveNotificationCurrentSnapshot();
@@ -2889,8 +2907,9 @@ public class Notify {
         }
         final boolean[] doplaysound = { true };
         final boolean hasSoundHandle = soundHandle != null && soundHandle.isPresent();
-        if (sound && quietSilencesSound) {
-            // Quiet window: no sound, and no DND override for a sound that will not play.
+        if (sound && (quietSilencesSound || sleepSilence)) {
+            // Quiet window or sleep silence: no sound, and no DND override for a
+            // sound that will not play.
             doplaysound[0] = false;
         } else if (sound) {
             if (!hasSoundHandle) {
@@ -3020,19 +3039,20 @@ public class Notify {
         // delay. Only when both sound and vibration are on for this alert (else
         // there is either nothing to delay, or a silent gap with no signal).
         // A sound the quiet window or Do Not Disturb silences has nothing to delay.
-        final int soundDelaySeconds = AlertDeliveryPolicy.shouldDelaySound(sound, vibrate, quietSilencesSound,
-                dndBlocksEffects) ? getSoundDelaySeconds(kind) : 0;
+        final int soundDelaySeconds = AlertDeliveryPolicy.shouldDelaySound(sound, vibrate,
+                quietSilencesSound || sleepSilence, dndBlocksEffects) ? getSoundDelaySeconds(kind) : 0;
         final long soundDelayMs = TimeUnit.SECONDS.toMillis(soundDelaySeconds);
         final boolean canPlaySound = sound && doplaysound[0] && hasSoundHandle && soundHandle != null;
 
         if (!isWearable) {
-            if (flash) {
+            if (flash && !sleepSilence) {
                 Flash.start(app, 200L);
             }
         }
-        // Quiet window in notification-only mode, or Do Not Disturb without the override:
-        // no vibration either.
-        if (AlertDeliveryPolicy.shouldVibrate(vibrate, quietSuppressesVibration, dndBlocksEffects)) {
+        // Quiet window in notification-only mode, Do Not Disturb without the override,
+        // or sleep silence: no vibration either.
+        if (AlertDeliveryPolicy.shouldVibrate(vibrate, quietSuppressesVibration || sleepSilence,
+                dndBlocksEffects)) {
             // The finite pattern must also span the silent delay phase
             // ("vibrate first"), else it runs out before the sound starts.
             vibratealarm(kind, resolvedHapticProfile, duration, soundDelaySeconds);
@@ -3355,6 +3375,12 @@ public class Notify {
             String hapticProfile, int durationSeconds, boolean overrideDnd, String customAlertId,
             String customAlertName, float rate, int soundVolumePercent) {
             if (onenot != null) {
+                if (onenot.isSleepSilenceActive()) {
+                    if (doLog) {
+                        Log.i(LOG_ID, "Sleep silence active: suppressing custom alert");
+                    }
+                    return;
+                }
                 int kind = isHigh ? 1 : 0;
                 presentedStandardAlertKind = -1;
                 presentedCustomAlert = true;
@@ -3673,6 +3699,15 @@ public class Notify {
     }
 
     private void deliverTriggeredAlert(int kind, float glvalue, String message, notGlucose strglucose, String type) {
+        if (isSleepSilenceActive()) {
+            if (doLog) {
+                Log.i(LOG_ID, "Sleep silence active: suppressing alert kind=" + kind);
+            }
+            if (Float.isFinite(glvalue)) {
+                updateForegroundGlucoseNotification(kind, glvalue, strglucose);
+            }
+            return;
+        }
         presentedStandardAlertKind = kind;
         presentedCustomAlert = false;
         supersedeAlarmWindowFallback();
@@ -3722,6 +3757,12 @@ public class Notify {
         if (android.os.Looper.myLooper() != android.os.Looper.getMainLooper()) {
             runOnAlertThread(() -> lossofsignalalarm(kind, draw, message, type, alarm, manualTest));
             return false;
+        }
+        if (alarm && isSleepSilenceActive()) {
+            if (doLog) {
+                Log.i(LOG_ID, "Sleep silence active: suppressing alert kind=" + kind);
+            }
+            return true;
         }
         if (alarm) {
             final AlertType alertType = AlertType.Companion.fromId(kind);
@@ -4001,6 +4042,12 @@ public class Notify {
 
     private void makeseparatenotification(float glvalue, String message, notGlucose glucose, String type,
             int alertTypeId, String deliveryModeOverride, String customAlertId) {
+        if (isSleepSilenceActive()) {
+            if (doLog) {
+                Log.i(LOG_ID, "Sleep silence active: suppressing alert notification kind=" + alertTypeId);
+            }
+            return;
+        }
         if (!isWearable) {
             if (alertseparate) {
                 String currentDeliveryMode = deliveryModeOverride != null
@@ -6041,6 +6088,12 @@ public class Notify {
     }
 
     public void amountalarm(String message) {
+        if (isSleepSilenceActive()) {
+            if (doLog) {
+                Log.i(LOG_ID, "Sleep silence active: suppressing reminder alarm");
+            }
+            return;
+        }
         try {
             mksound(3);
             notifyer(R.drawable.numalarm, message, NUMALARM, numalarmid);

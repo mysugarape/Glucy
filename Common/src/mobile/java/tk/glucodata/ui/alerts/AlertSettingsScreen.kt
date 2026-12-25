@@ -181,6 +181,9 @@ fun AlertSettingsScreen(
     var sameDirectionSuppressionMinutes by remember {
         mutableStateOf(AlertRepository.loadSameDirectionSuppressionMinutes())
     }
+    var sleepSilenceEnabled by remember {
+        mutableStateOf(runCatching { SleepSilence.isEnabled() }.getOrDefault(false))
+    }
     fun persistSameDirectionSuppressionMinutes(minutes: Int) {
         sameDirectionSuppressionMinutes = minutes
         AlertRepository.saveSameDirectionSuppressionMinutes(minutes)
@@ -308,6 +311,22 @@ fun AlertSettingsScreen(
                     QuietWindowCard(anySound = anySound, searchAnchor = SettingsSearchAnchors.QUIET_WINDOW)
                     Spacer(Modifier.height(8.dp))
                 }
+            }
+
+            item(key = "sleep-silence") {
+                SettingsSwitchItem(
+                    title = stringResource(R.string.sleep_silence_title),
+                    subtitle = stringResource(R.string.sleep_silence_summary),
+                    checked = sleepSilenceEnabled,
+                    onCheckedChange = { enabled ->
+                        sleepSilenceEnabled = enabled
+                        SleepSilence.setEnabled(enabled)
+                    },
+                    icon = Symbols.BedtimeFilled,
+                    searchAnchor = SettingsSearchAnchors.SLEEP_SILENCE,
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer
+                )
+                Spacer(Modifier.height(8.dp))
             }
 
             // === HIGH ALERTS SECTION ===
