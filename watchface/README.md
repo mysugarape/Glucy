@@ -1,6 +1,7 @@
-# Glucy Halo watch face for Wear OS
+# Glucy Wellen watch face for Wear OS
 
-Halo is the bundled watch face in [Watch Face Format](https://developer.android.com/training/wearables/wff)
+Wellen Amber (with the Reiter marker) is the bundled watch face in
+[Watch Face Format](https://developer.android.com/training/wearables/wff)
 (WFF v4), because the legacy code-drawn Juggluco watch face does not
 appear in the watch-face picker on Wear OS 6 — verified on a Xiaomi
 Watch 5, where the Wear OS app and its complications work but the old
@@ -31,59 +32,67 @@ The face package itself is resource-only
 permissions). It never talks to the sensor and cannot disturb the
 running app.
 
-## What Halo shows
+## What Wellen shows
 
-- **Halo dial** — `BundledFaceValueDataSourceService` draws one
-  transparent 450 px photo image: a 260° target ring around the value
-  with the in-range band (real target limits in the current unit),
-  limit labels, state pill (`In range` / `High` / `Low`, localized),
-  the reading with the app's trend arrow, unit and age pill. The glass
-  disc, ring, marker and pills sit on the WFF night-blue backdrop with
-  a quiet dot raster, soft halo glow and two hairline rings. A missing
-  reading replaces the number and marker with a dash and the
-  localized “No value” state instead of a stale value.
-- **Twin mini rings** — IOB and COB sit below the dial in two small
-  ring bodies (blue for IOB, amber for COB), fed by the existing
-  `JournalIobDataSourceService` and `JournalCobDataSourceService`
-  short-text providers. The rings are a fixed part of the Halo
-  design, not a progress bar: IOB and COB have no natural maximum, so
-  a progress arc would need an invented scale. The ring text shows the
-  app's real value with its unit.
+- **Wellen dial** — `BundledFaceValueDataSourceService` draws one
+  opaque 450 px photo image with the complete composition: the night-blue
+  field with the quiet dot raster (twenty rings, odd rings offset by half
+  a step), a 236° spectrum ring from 152° to 388° around the dial with a
+  dark channel and soft glow, the open gap at the bottom centre, tick
+  marks and limit labels (3.9 / 10.0 in mmol/L, or the app's current
+  target limits). The ring colour runs as a `SweepGradient` in the
+  Android canvas: rose-red → mint in range → sage green → light gold →
+  amber → rose-red at the very top.
+- **Reiter marker** — a glowing capsule sits on the ring at the current
+  value, like a slider knob: amber rim, bright core and a soft glow.
+  Its colour follows the value's place on the ring — rose-red when low
+  or at the very top, mint in range, amber when high. A missing reading
+  removes the marker, shows a dash and the localized “No value” state
+  instead of a stale value.
+- **State, value, trend and age** — the state pill (`In range` / `High`
+  / `Low`, localized), the large reading, the app's trend arrow, the
+  unit and the age pill (`N min ago`, localized) sit in the centre, in
+  the palette of the current value position. Below left the real 24 h
+  time in range reads `In range 82 %` (or `—` without history), taken
+  from the last 24 hours of readings and cached for five minutes.
+- **Glass discs** — battery on the left and weather on the right sit in
+  two glass discs with a glass seam (Fuge), hairline ring and icons. The
+  battery icon fill follows the system battery level; the percentage
+  comes from `WATCH_BATTERY`. Weather shows the temperature (`4°`) and
+  hides when WFF reports weather unavailable or `showWeather` is off.
+- **Fuge glass tile** — the rounded glass tile at the bottom carries the
+  seam line and the divider between the left clock column and the right
+  column with next event (`Event`) and steps (`Steps`), labels localized.
+- **Top line** — fixed coloured labels `IOB` (blue), `·` and `COB`
+  (amber) with the values from `JournalIobDataSourceService` and
+  `JournalCobDataSourceService`.
 - **Date** — the system day/date source uses the device's regional
   formatting, centered under the time.
-- **Weather** — WFF's native weather source shows condition and
-  temperature (`condition · 4°`) under the date. It hides itself when
-  WFF reports weather unavailable, and can be switched off in the
-  face editor.
 - **Calendar** — the next event uses the Wear OS system source
-  `NEXT_EVENT` in a single quiet line above the footer. It stays
-  blank when there is no event, and it needs the watch's
-  complication-data permission for calendar (`RECEIVE_COMPLICATION_DATA`
-  / the system permission prompt); until then that line stays empty.
-  Calendar is not drawn by the app itself and does not read phone
-  calendars directly.
-- **Footer** — battery and step count keep their system providers
-  (`WATCH_BATTERY`, `STEP_COUNT`) in a compact centered line.
+  `NEXT_EVENT` in the right column of the tile. It stays blank when
+  there is no event, and it needs the watch's complication-data
+  permission for calendar (`RECEIVE_COMPLICATION_DATA` / the system
+  permission prompt). Calendar is not drawn by the app itself and does
+  not read phone calendars directly.
 
-The editable slots are IOB, COB, battery and steps; the Halo dial,
+The editable slots are IOB, COB, battery and steps; the Wellen dial,
 date, weather and calendar line stay fixed. Typography is IBM Plex
-Sans, the font the app ships, as two static weights in `res/font/` —
-Light for the clock and captions, Bold for the dial values and tiny
-labels. The static files were instantiated from the app's variable
-font (`Common/src/main/res/font/ibm_plex_sans_var.ttf`, SIL Open Font
+Sans, the font the app ships: the WFF package carries two static
+weights in `res/font/` (Light for the clock and captions, Bold for
+values and labels), and the dial bitmap uses the app's variable font
+`Common/src/main/res/font/ibm_plex_sans_var.ttf` (SIL Open Font
 License 1.1, named in the fonts' name tables).
 
-Active mode shows the full Halo composition. Ambient mode keeps the
+Active mode shows the full Wellen composition. Ambient mode keeps the
 same information in a quiet, low-power form: a pure black background,
-the dimmed Halo dial and clock, a complete thin ring behind the dial
-(so the open gauge arc does not look cut off), and readable date,
-weather, steps, calendar, battery and twin IOB/COB rings at reduced
-alpha. The large backdrop stays off. All ambient changes use zero
-transition duration, and the face has no animations, seconds or extra
-wake timers; Wear OS updates the ambient clock once per minute. When
-the system Always-on setting is off, none of the ambient-only elements
-show. The dial tap opens JugglucoNG; the other slots use their own
-provider's tap action.
+the dimmed Wellen dial at alpha 150, the clock at reduced alpha, and
+readable date, weather, top IOB/COB line, calendar, steps and battery
+at reduced alpha. All ambient changes use zero transition duration,
+there are no animations, seconds or extra wake timers, and the bitmap
+redraws only when the complication data changes; Wear OS updates the
+ambient clock once per minute. When the system Always-on setting is
+off, none of the ambient-only elements show. The dial tap opens
+JugglucoNG; the other slots use their own provider's tap action.
 
 ## Build
 
@@ -120,7 +129,7 @@ names and version, and that no standalone face artifact is produced.
 1. Install the JugglucoNG Wear OS app on the watch (Wear OS 6). The
    face is installed with it; nothing else to install.
 2. On the watch, long-press the current watch face, swipe to the end,
-   tap `+ / Add new` and choose **Glucy Halo**.
+   tap `+ / Add new` and choose **Glucy Wellen**.
 3. Switching back to another face works the same way; if it does not,
    that is a bug — uninstalling the wear app removes the face too.
 
@@ -134,11 +143,11 @@ Notes from hardware testing (Xiaomi Watch 5, Wear OS 6):
   no category with `Editable=false` and fixed slots; both locked the
   picker after selection until uninstall. The face therefore still
   declares no category and is delivered by Watch Face Push, not
-  sideloaded. It is editable again, but only the IOB/COB rings and
-  battery/steps footer are customizable; the Halo dial, date, weather
-  and calendar line stay fixed to their providers. Switching away from
-  the pushed face in the picker still needs confirming on the Xiaomi
-  Watch 5 once a build carries it.
+  sideloaded. It is editable again, but only the IOB/COB values and
+  the battery/steps slots are customizable; the Wellen dial, date,
+  weather and calendar line stay fixed to their providers. Switching
+  away from the pushed face in the picker still needs confirming on
+  the Xiaomi Watch 5 once a build carries it.
 - After installing with wireless debugging, turn **Wireless
   debugging** and **ADB debugging** back off on the watch.
 
@@ -148,11 +157,12 @@ Notes from hardware testing (Xiaomi Watch 5, Wear OS 6):
   API 36 or newer (WFF v4); on older watches the legacy face and the
   complications remain the options, and the bundled APK is simply
   never installed.
-- Wear OS 6 allows one Watch Face Push slot per app; Halo uses it, so
+- Wear OS 6 allows one Watch Face Push slot per app; Wellen uses it, so
   a second pushed face cannot coexist with it in the same app.
 - The value refreshes with the complications, roughly once a minute,
-  not every second.
+  not every second. The bitmap is redrawn only when complication data
+  changes; there are no timers or animations in the face.
 - The calendar line depends on the Wear OS `NEXT_EVENT` system source
   and its permission; it is not an in-app calendar reader.
-- IOB/COB mini rings show the value, not a progress arc; the journal
-  totals have no natural maximum to scale against.
+- The 24 h time-in-range value comes from the app's stored history; with
+  no readings it shows `—` instead of an invented percentage.
