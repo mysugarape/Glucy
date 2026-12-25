@@ -1,13 +1,13 @@
-# JugglucoNG watch face for Wear OS
+# Glucy Halo watch face for Wear OS
 
-A watch face in [Watch Face Format](https://developer.android.com/training/wearables/wff)
+Halo is the bundled watch face in [Watch Face Format](https://developer.android.com/training/wearables/wff)
 (WFF v4), because the legacy code-drawn Juggluco watch face does not
 appear in the watch-face picker on Wear OS 6 — verified on a Xiaomi
 Watch 5, where the Wear OS app and its complications work but the old
 face cannot be selected.
 
 The face is delivered through
-[Watch Face Push](https://developer.android.com/training/wearables/watch-face-push):
+[Watch Face Push](https://developer.android.com/training/watch-face-push):
 every wear build bundles it as `assets/default_watchface.apk` with a
 validation token in the app manifest
 (`DEFAULT_WATCHFACE_VALIDATION_TOKEN`), so the system installs it
@@ -19,7 +19,7 @@ the picker. When the app is updated with a newer bundled face,
 
 A standalone sideloaded WFF package is deliberately not shipped: on
 the Xiaomi Watch 5 (Wear OS 6) it installs, appears in the picker,
-can be selected and shows value and chart — but after selecting it,
+can be selected and shows the face — but after selecting it,
 no other watch face can be selected any more, and the picker only
 recovers after uninstalling the face package (verified on device,
 three times, including a build with no declared category,
@@ -29,38 +29,54 @@ installation route outside Play.
 The face package itself is resource-only
 (`<app package>.watchfacepush.glucose`, `android:hasCode="false"`, no
 permissions). It never talks to the sensor and cannot disturb the
-running app. Glucose and the chart come from the complication data
-sources the JugglucoNG Wear OS app already provides, preset as the
-default providers, so the face shows data right after installation
-with no manual complication picking:
+running app.
 
-- **Glucose slot** — the dedicated `BundledFaceValueDataSourceService`
-  photo-image timeline displays up to three selected sensor values and arrows,
-  with no timestamp under fresh readings. A fourth or later selection stays
-  visible in the chart and is indicated by an overflow count. Each displayed
-  reading expires independently; a missing reading shows the existing
-  localized “No value” label instead of a stale number.
-- **Chart slot** — `BundledFaceChartDataSourceService` renders directly at
-  the wide slot aspect, with the existing target-range band and out-of-range
-  colouring. When enabled, matching fresh predictions for the displayed
-  sensor lanes extend their traces as dashed lines; they expire independently.
-- **Date** — the system day/date source uses the device's regional formatting.
-- **Optional slots** — four customizable complications; the original two keep
-  their battery and step-count defaults and selections. Two compact slots beside the clock
-  start empty. The larger pair below the taller chart supports ranged and goal-progress providers
-  as well as text and images.
+## What Halo shows
 
-Typography is IBM Plex Sans, the font the app ships, as two static
-weights in `res/font/` — Light for the clock and captions, Bold for
-the glucose value, so the reading wins the glance over the time. The
-static files were instantiated from the app's variable font
-(`Common/src/main/res/font/ibm_plex_sans_var.ttf`, SIL Open Font
+- **Halo dial** — `BundledFaceValueDataSourceService` draws one
+  transparent 320 px photo image: a 260° target ring around the value
+  with the in-range band (real target limits in the current unit),
+  limit labels, state pill (`In range` / `High` / `Low`, localized),
+  the reading with the app's trend arrow, unit and age pill. The glass
+  disc, ring, marker and pills sit on the WFF night-blue backdrop with
+  a quiet dot raster, soft halo glow and two hairline rings. A missing
+  reading replaces the number and marker with a dash and the
+  localized “No value” state instead of a stale value.
+- **Twin mini rings** — IOB and COB sit below the dial in two small
+  ring bodies (blue for IOB, amber for COB), fed by the existing
+  `JournalIobDataSourceService` and `JournalCobDataSourceService`
+  short-text providers. The rings are a fixed part of the Halo
+  design, not a progress bar: IOB and COB have no natural maximum, so
+  a progress arc would need an invented scale. The ring text shows the
+  app's real value with its unit.
+- **Date** — the system day/date source uses the device's regional
+  formatting, centered under the time.
+- **Weather** — WFF's native weather source shows condition and
+  temperature (`condition · 4°`) under the date. It hides itself when
+  WFF reports weather unavailable, and can be switched off in the
+  face editor.
+- **Calendar** — the next event uses the Wear OS system source
+  `NEXT_EVENT` in a single quiet line above the footer. It stays
+  blank when there is no event, and it needs the watch's
+  complication-data permission for calendar (`RECEIVE_COMPLICATION_DATA`
+  / the system permission prompt); until then that line stays empty.
+  Calendar is not drawn by the app itself and does not read phone
+  calendars directly.
+- **Footer** — battery and step count keep their system providers
+  (`WATCH_BATTERY`, `STEP_COUNT`) in a compact centered line.
+
+The editable slots are IOB, COB, battery and steps; the Halo dial,
+date, weather and calendar line stay fixed. Typography is IBM Plex
+Sans, the font the app ships, as two static weights in `res/font/` —
+Light for the clock and captions, Bold for the dial values and tiny
+labels. The static files were instantiated from the app's variable
+font (`Common/src/main/res/font/ibm_plex_sans_var.ttf`, SIL Open Font
 License 1.1, named in the fonts' name tables).
 
-The face shows time and date above the glucose readout, then the chart
-and optional complications. Ambient mode shows only time and glucose, dimmed
-to match. Glucose and chart taps open JugglucoNG; the optional complications
-use their own provider's tap action.
+Active mode shows the full Halo composition. Ambient mode drops the
+backdrop, date, weather, twin rings, calendar and footer, and keeps
+only the time plus the dimmed Halo dial. The dial tap opens
+JugglucoNG; the other slots use their own provider's tap action.
 
 ## Build
 
@@ -97,7 +113,7 @@ names and version, and that no standalone face artifact is produced.
 1. Install the JugglucoNG Wear OS app on the watch (Wear OS 6). The
    face is installed with it; nothing else to install.
 2. On the watch, long-press the current watch face, swipe to the end,
-   tap `+ / Add new` and choose **JugglucoNG watch face**.
+   tap `+ / Add new` and choose **Glucy Halo**.
 3. Switching back to another face works the same way; if it does not,
    that is a bug — uninstalling the wear app removes the face too.
 
@@ -111,11 +127,11 @@ Notes from hardware testing (Xiaomi Watch 5, Wear OS 6):
   no category with `Editable=false` and fixed slots; both locked the
   picker after selection until uninstall. The face therefore still
   declares no category and is delivered by Watch Face Push, not
-  sideloaded. It is editable again, but only the two bottom slots
-  are customizable; the glucose and chart slots stay fixed to the
-  JugglucoNG providers. Switching away from the pushed face in the
-  picker still needs confirming on the Xiaomi Watch 5 once a nightly
-  carries it.
+  sideloaded. It is editable again, but only the IOB/COB rings and
+  battery/steps footer are customizable; the Halo dial, date, weather
+  and calendar line stay fixed to their providers. Switching away from
+  the pushed face in the picker still needs confirming on the Xiaomi
+  Watch 5 once a build carries it.
 - After installing with wireless debugging, turn **Wireless
   debugging** and **ADB debugging** back off on the watch.
 
@@ -125,10 +141,11 @@ Notes from hardware testing (Xiaomi Watch 5, Wear OS 6):
   API 36 or newer (WFF v4); on older watches the legacy face and the
   complications remain the options, and the bundled APK is simply
   never installed.
-- Wear OS 6 allows one Watch Face Push slot per app; this face uses
-  it, so no second pushed face can coexist.
+- Wear OS 6 allows one Watch Face Push slot per app; Halo uses it, so
+  a second pushed face cannot coexist with it in the same app.
 - The value refreshes with the complications, roughly once a minute,
   not every second.
-- No unit is shown next to the value: the complication text does not
-  carry one, and guessing mmol/L vs mg/dL would be wrong half the
-  time.
+- The calendar line depends on the Wear OS `NEXT_EVENT` system source
+  and its permission; it is not an in-app calendar reader.
+- IOB/COB mini rings show the value, not a progress arc; the journal
+  totals have no natural maximum to scale against.

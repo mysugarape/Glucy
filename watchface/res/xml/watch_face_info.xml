@@ -6,11 +6,11 @@
   sideloaded package had when the Xiaomi Watch 5 picker locked onto it
   (verified on device), so the category is left unset.
 
-  Editable is true so the two bottom complication slots can be changed
-  in the watch-face editor; they default to the system watch-battery
-  and step-count providers. The glucose and chart slots stay fixed
-  (isCustomizable="FALSE" in watchface.xml): they are the point of
-  this face, preset to the JugglucoNG providers. The picker lock-in
+  Editable is true so the IOB/COB mini rings and the battery/steps
+  footer can be changed in the watch-face editor; they default to the
+  JugglucoNG journal providers and the system watch-battery and
+  step-count providers. The Halo dial, date, weather and next calendar
+  event stay fixed (isCustomizable="FALSE" in watchface.xml). The picker lock-in
   happened with a standalone sideloaded package, editable and fixed
   alike; this face is delivered by Watch Face Push instead, and
   switching away from it in the picker still needs confirming on the

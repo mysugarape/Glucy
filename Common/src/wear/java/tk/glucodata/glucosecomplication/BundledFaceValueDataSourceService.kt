@@ -2,12 +2,22 @@ package tk.glucodata.glucosecomplication
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.RadialGradient
+import android.graphics.RectF
+import android.graphics.Shader
 import android.graphics.Typeface
 import android.os.Build
+import java.util.Locale
+import kotlin.math.cos
+import kotlin.math.sin
 import tk.glucodata.Applic
+import tk.glucodata.GlucoseRangeColors
+import tk.glucodata.Natives
 import tk.glucodata.R
 import tk.glucodata.SensorVisuals
+import tk.glucodata.ui.util.GlucoseFormatter
 
 /** Dedicated wide slot of the bundled WFF face. Other faces retain their usual providers. */
 class BundledFaceValueDataSourceService : MultiSensorComplicationBase() {
@@ -16,11 +26,282 @@ class BundledFaceValueDataSourceService : MultiSensorComplicationBase() {
     override val renderedSensorLimit = BUNDLED_FACE_HEADER_MAX_LANES
     override val persistentMissingFallback = true
     internal override fun photoBitmap(values: List<MultiSensorValue>, atMillis: Long): Bitmap =
-        bundledFaceHeaderBitmap(values, Applic.app.resources.getFont(R.font.ibm_plex_sans_var),
+        bundledFaceHaloBitmap(values, Applic.app.resources.getFont(R.font.ibm_plex_sans_var),
             Applic.app.getString(R.string.novalue), atMillis)
 }
 
 internal const val BUNDLED_FACE_HEADER_MAX_LANES = 3
+
+internal const val BUNDLED_FACE_HALO_SIZE = 320
+private const val HALO_CENTER = 160f
+private const val HALO_RING_RADIUS = 104f
+private const val HALO_DISC_RADIUS = 82f
+private const val HALO_ARC_START = 170f
+private const val HALO_ARC_SWEEP = 260f
+
+/**
+ * Halo dial for the bundled watch face: target ring with its in-range band,
+ * marker, state pill, reading, trend arrow, unit and age sit on one transparent
+ * 320 px bitmap. The WFF face draws the backdrop and the twin IOB/COB rings
+ * around it; keeping the dynamic gauge here lets the ring, marker and state use
+ * the app's real target limits and reading instead of a painted approximation.
+ */
+internal fun bundledFaceHaloBitmap(
+    values: List<MultiSensorValue>,
+    plex: Typeface,
+    missingText: String,
+    nowMillis: Long? = null,
+    targetLowOverride: Float? = null,
+    targetHighOverride: Float? = null,
+): Bitmap {
+    val size = BUNDLED_FACE_HALO_SIZE
+    val image = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(image)
+    val cx = HALO_CENTER
+    val cy = HALO_CENTER
+    val reading = values.firstOrNull()?.reading
+    val isMmol = reading?.isMmol ?: ComplicationRenderer.isMmol()
+    val app = Applic.app
+    val locale = app?.resources?.configuration?.locales?.get(0) ?: Locale.getDefault()
+    fun threshold(source: () -> Float, fallback: Float): Float =
+        runCatching(source).getOrNull()?.takeIf { it.isFinite() && it > 0f } ?: fallback
+    var low = targetLowOverride?.takeIf { it.isFinite() && it > 0f }
+        ?: threshold(Natives::targetlow, GlucoseRangeColors.defaultLow(isMmol))
+    var high = targetHighOverride?.takeIf { it.isFinite() && it > 0f }
+        ?: threshold(Natives::targethigh, GlucoseRangeColors.defaultHigh(isMmol))
+    if (high <= low) {
+        low = GlucoseRangeColors.defaultLow(isMmol)
+        high = GlucoseRangeColors.defaultHigh(isMmol)
+    }
+    val span = high - low
+    val scaleMin = (low - span * 0.23f).coerceAtLeast(0f)
+    val scaleMax = high + span * 0.65f
+    val scaleSpan = (scaleMax - scaleMin).takeIf { it > 0f } ?: 1f
+    fun fraction(v: Float): Float = ((v - scaleMin) / scaleSpan).coerceIn(0f, 1f)
+    fun angle(v: Float): Float = HALO_ARC_START + HALO_ARC_SWEEP * fraction(v)
+
+    val inRange = 0xFF7BE0B8.toInt()
+    val highColor = 0xFFFFB774.toInt()
+    val lowColor = 0xFFFF7A8A.toInt()
+    val neutral = 0xFF7E9CBE.toInt()
+    val value = reading?.value?.takeIf { it.isFinite() && it > 0f }
+    val stateColor = when {
+        reading == null -> neutral
+        value == null -> neutral
+        value > high -> highColor
+        value < low -> lowColor
+        else -> inRange
+    }
+    val stateText = when {
+        reading == null || value == null -> missingText
+        value > high -> app?.getString(R.string.high_range) ?: "High"
+        value < low -> app?.getString(R.string.low_range) ?: "Low"
+        else -> app?.getString(R.string.in_range) ?: "In range"
+    }.uppercase(locale)
+
+    // Inner glass disc: a slightly lifted blue centre that fades into the night
+    // edge, with a hairline rim. Matches the Halo glass surface.
+    val disc = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        shader = RadialGradient(
+            cx - 20f, cy - 28f, 122f,
+            intArrayOf(0xB817345A.toInt(), 0xCC071322.toInt()), null, Shader.TileMode.CLAMP,
+        )
+    }
+    canvas.drawCircle(cx, cy, HALO_DISC_RADIUS, disc)
+    val discRim = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 1f
+        color = 0x14FFFFFF
+    }
+    canvas.drawCircle(cx, cy, HALO_DISC_RADIUS, discRim)
+    discRim.strokeWidth = 1.4f
+    discRim.color = 0xCC0A1626.toInt()
+    canvas.drawCircle(cx, cy, HALO_DISC_RADIUS + 0.7f, discRim)
+
+    // The 260 degree gauge track, open at the bottom.
+    val arcBounds = RectF(cx - HALO_RING_RADIUS, cy - HALO_RING_RADIUS,
+        cx + HALO_RING_RADIUS, cy + HALO_RING_RADIUS)
+    val track = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 9f
+        strokeCap = Paint.Cap.ROUND
+        color = 0xFF132840.toInt()
+    }
+    canvas.drawArc(arcBounds, HALO_ARC_START, HALO_ARC_SWEEP, false, track)
+
+    // In-range band: a soft bloom under the crisp mint arc, with limit ticks.
+    val bandStart = angle(low)
+    val bandSweep = (angle(high) - bandStart).coerceAtLeast(0f)
+    val bloom = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 14f
+        strokeCap = Paint.Cap.ROUND
+        color = 0x4D4FD18B
+    }
+    canvas.drawArc(arcBounds, bandStart, bandSweep, false, bloom)
+    val band = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 7.4f
+        strokeCap = Paint.Cap.ROUND
+        shader = LinearGradient(
+            cx - HALO_RING_RADIUS, cy - HALO_RING_RADIUS,
+            cx + HALO_RING_RADIUS, cy + HALO_RING_RADIUS,
+            intArrayOf(0xFF3BBF8C.toInt(), 0xFF7BE0B8.toInt(), 0xFF40C896.toInt()),
+            null, Shader.TileMode.CLAMP,
+        )
+    }
+    canvas.drawArc(arcBounds, bandStart, bandSweep, false, band)
+
+    fun polar(angleDeg: Float, radius: Float): Pair<Float, Float> {
+        val rad = Math.toRadians(angleDeg.toDouble())
+        return (cx + radius * cos(rad).toFloat()) to (cy + radius * sin(rad).toFloat())
+    }
+    val tick = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 1.8f
+        strokeCap = Paint.Cap.ROUND
+        color = 0x8CE8F5FF.toInt()
+    }
+    listOf(bandStart, bandStart + bandSweep).forEach { a ->
+        val (x1, y1) = polar(a, HALO_RING_RADIUS - 10f)
+        val (x2, y2) = polar(a, HALO_RING_RADIUS + 10f)
+        canvas.drawLine(x1, y1, x2, y2, tick)
+    }
+
+    if (value != null) {
+        val (mx, my) = polar(angle(value), HALO_RING_RADIUS)
+        canvas.drawCircle(mx, my, 16f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = (stateColor and 0x00FFFFFF) or (0x3D shl 24)
+        })
+        canvas.drawCircle(mx, my, 7.4f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = stateColor })
+        canvas.drawCircle(mx, my, 3.1f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt() })
+    }
+
+    val bold = bundledFaceTypeface(plex, 700)
+    val semibold = bundledFaceTypeface(plex, 600)
+    val medium = bundledFaceTypeface(plex, 500)
+    val light = bundledFaceTypeface(plex, 300)
+    fun drawCentered(text: String, x: Float, centerY: Float, sizePx: Float, maxWidth: Float,
+                     typeface: Typeface, color: Int, spacing: Float = 0f) {
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.typeface = typeface
+            textSize = sizePx
+            this.color = color
+            textAlign = Paint.Align.CENTER
+            letterSpacing = spacing
+        }
+        val measured = p.measureText(text)
+        if (measured > maxWidth && maxWidth > 0f) p.textSize *= maxWidth / measured
+        canvas.drawText(text, x, centerY - (p.ascent() + p.descent()) / 2f, p)
+    }
+
+    // Target limits beside the ends of the band (e.g. 3,9 and 10,0).
+    val lowLabel = GlucoseFormatter.format(low, isMmol)
+    val highLabel = GlucoseFormatter.format(high, isMmol)
+    drawCentered(lowLabel, cx - 122f, cy - 23f, 10f, 38f, medium, 0xFFB9D1EA.toInt())
+    drawCentered(highLabel, cx + 122f, cy - 23f, 10f, 38f, medium, 0xFFB9D1EA.toInt())
+
+    // State pill at the top of the glass.
+    fun drawPill(text: String, centerY: Float, bg: Int, stroke: Int, dot: Int?, textColor: Int,
+                 sizePx: Float, typeface: Typeface) {
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.typeface = typeface
+            textSize = sizePx
+            textAlign = Paint.Align.LEFT
+        }
+        val measured = p.measureText(text)
+        val dotWidth = if (dot == null) 0f else 5f + 4f
+        val pad = 8f
+        val width = measured + dotWidth + pad * 2
+        val height = 19f
+        val left = cx - width / 2f
+        val rect = RectF(left, centerY - height / 2f, left + width, centerY + height / 2f)
+        val radius = height / 2f
+        canvas.drawRoundRect(rect, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = bg
+            style = Paint.Style.FILL
+        })
+        canvas.drawRoundRect(rect, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = stroke
+            style = Paint.Style.STROKE
+            strokeWidth = 1f
+        })
+        if (dot != null) {
+            canvas.drawCircle(left + pad + 2.5f, centerY, 2.5f,
+                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = dot })
+        }
+        p.color = textColor
+        val baseline = centerY - (p.ascent() + p.descent()) / 2f
+        canvas.drawText(text, left + pad + dotWidth, baseline, p)
+    }
+    val stateBg = when (stateColor) {
+        highColor -> 0x29FFB774
+        lowColor -> 0x29FF5560
+        neutral -> 0x1F8FC7FF
+        else -> 0x264FD18B
+    }
+    val stateStroke = when (stateColor) {
+        highColor -> 0x66FFB774
+        lowColor -> 0x66FF7A8A
+        neutral -> 0x4D8FC7FF
+        else -> 0x597BE0B8
+    }
+    val stateInk = when (stateColor) {
+        highColor -> 0xFFFFD3A8.toInt()
+        lowColor -> 0xFFFFBFC6.toInt()
+        neutral -> 0xFFC9DCEC.toInt()
+        else -> 0xFF9AF0CA.toInt()
+    }
+    drawPill(stateText, cy - 55f, stateBg, stateStroke, stateColor, stateInk, 8.5f, bold)
+
+    if (reading == null || value == null) {
+        drawCentered("—", cx, cy + 2f, 56f, 150f, light, 0xFFB0BEC5.toInt())
+        return image
+    }
+
+    // Reading and trend arrow as one centred group; shrink long values so they
+    // stay inside the glass instead of running into the ring.
+    val rate = reading.rate.takeIf { it.isFinite() }
+    val arrowSize = if (rate == null) 0f else 32f
+    val gap = if (rate == null) 0f else 5f
+    val valuePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        typeface = semibold
+        textSize = 64f
+        color = 0xFFF2F8FF.toInt()
+        textAlign = Paint.Align.LEFT
+        letterSpacing = -0.02f
+    }
+    val maxTextWidth = 118f
+    var measured = valuePaint.measureText(reading.text)
+    if (measured > maxTextWidth) {
+        valuePaint.textSize *= maxTextWidth / measured
+        measured = valuePaint.measureText(reading.text)
+    }
+    val valueY = cy + 2f
+    val groupWidth = measured + gap + arrowSize
+    val left = cx - groupWidth / 2f
+    canvas.drawText(reading.text, left, valueY - (valuePaint.ascent() + valuePaint.descent()) / 2f, valuePaint)
+    if (rate != null) {
+        ComplicationRenderer.drawArrow(canvas, arrowSize, arrowSize, rate, stateColor,
+            left + measured + gap, valueY - arrowSize / 2f - 4f)
+    }
+
+    drawCentered(if (isMmol) "MMOL/L" else "MG/DL", cx, cy + 31f, 10f, 120f, medium,
+        0xFF8CA6C4.toInt(), 0.12f)
+
+    if (nowMillis != null) {
+        val minutes = ((nowMillis - reading.timeMillis) / 60_000L).coerceAtLeast(0L)
+        val age = if (minutes < 1L) {
+            app?.getString(R.string.android_auto_just_now) ?: "just now"
+        } else {
+            app?.getString(R.string.android_auto_minutes_ago, minutes) ?: "$minutes min ago"
+        }
+        drawPill(age, cy + 52f, 0xFF0F2137.toInt(), 0x428FC7FF, null,
+            0xFFD7E7F8.toInt(), 9.5f, medium)
+    }
+    return image
+}
 
 // The weighted overload exists only on API 28+. The watch app still runs
 // on API 26/27, and this complication may be discovered by their pickers.

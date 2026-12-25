@@ -95,6 +95,25 @@ class MultiSensorComplicationBitmapTests {
         withoutOverflow.recycle()
     }
 
+    @Test fun haloDialBitmapCarriesRingReadingAndMissingState() {
+        val values = listOf(row("one", "6,8", 6.8f, firstColor))
+        val image = bundledFaceHaloBitmap(values, android.graphics.Typeface.DEFAULT, "No value", 121_000L, 3.9f, 10.0f)
+        assertEquals(BUNDLED_FACE_HALO_SIZE, image.width)
+        assertEquals(BUNDLED_FACE_HALO_SIZE, image.height)
+        // Transparent corners keep the photo overlay clear of the WFF backdrop.
+        assertEquals(0, android.graphics.Color.alpha(image.getPixel(0, 0)))
+        // The ring, target band, state pill, value and marker must all draw.
+        var ink = 0
+        for (y in 0 until image.height) for (x in 0 until image.width) {
+            if (android.graphics.Color.alpha(image.getPixel(x, y)) > 80) ink++
+        }
+        assertTrue("Halo dial must render a visible gauge and reading", ink > 8_000)
+        val missing = bundledFaceHaloBitmap(emptyList(), android.graphics.Typeface.DEFAULT, "No value", 121_000L, 3.9f, 10.0f)
+        assertFalse("missing reading must replace the hero value and marker", image.sameAs(missing))
+        image.recycle()
+        missing.recycle()
+    }
+
     @Test fun bundledChartUsesActualWideBitmapAndDashedFuture() {
         val now = 10_000_000L
         val points = listOf(tk.glucodata.GlucosePoint(now - 3_600_000L, 7f, 7f),
