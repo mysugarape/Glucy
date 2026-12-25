@@ -3,28 +3,36 @@
 ## Deutsch
 
 Die swipebare Glukose-Kachel auf der Uhr und der Hauptbildschirm der
-Wear-App tragen jetzt dasselbe Design wie das Ziffernblatt **Glucy
-Wellen**: Nachtblau mit stillem Punktraster und Wellenlinien,
-Verlauf-Ring (Rosé-Rot → Mint im Ziel → Salbeigrün → helles Gold →
-Amber → Rosé-Rot oben), Reiter-Marker, Status-Pille, großer Wert,
-Trendpfeil, Einheit, Alters-Pille, Glas-Scheiben und Fuge-Kachel.
+Wear-App tragen das Design des Ziffernblatts **Glucy Wellen**: Nachtblau
+mit stillem Punktraster und Wellenlinien, Verlauf-Ring (Rosé-Rot → Mint
+im Ziel → Salbeigrün → helles Gold → Amber → Rosé-Rot oben),
+Reiter-Marker, Status-Pille, großer Wert, Trendpfeil, Einheit,
+Alters-Pille, Zielbereich und Fuge-Kachel. Die Kachel selbst ist auf die
+Werte reduziert und wiederholt keine Ziffernblatt-Widgets.
 
 ### Kachel (`GlucoseTileService`)
 
-- Die Kachel rendert dasselbe runde 450-px-Design wie das Ziffernblatt,
-  auf die Bildschirmgröße skaliert (`WellenTileBitmap.kt`). Ecken
-  bleiben transparent, der Ring reicht bis nah an den Rand.
-- **Glas-Scheiben:** links der Akku mit Füllstand und Prozent, rechts
-  die Zeit im Ziel der letzten 24 Stunden. Wetter, Termine, Schritte
-  und Uhrzeit bleiben auf dem Ziffernblatt; die Kachel zeigt keine
-  weiteren Widgets.
-- **Diagramm in der Fuge-Kachel:** Die untere Glas-Kachel trägt die
-  letzten 3 Stunden als weiche Welle. Die Farbe kommt aus derselben
-  Verlaufsskala wie der Ring: Rosé unten (tief), Mint im Zielbereich,
-  Amber oben (hoch), Rosé-Rot ganz oben. Das Zielband liegt als
-  sanftes Mint-Band dahinter, die aktuellste Messung als Punkt. Ohne
-  Verlauf bleibt eine dezente Wellenlinie mit Zielband. Die
-  Beschriftung oben links zeigt „Verlauf · 3 h“ (lokalisiert).
+- Die Kachel rendert das runde 450-px-Design auf die Bildschirmgröße
+  skaliert (`WellenTileBitmap.kt`). Ecken bleiben transparent, der Ring
+  reicht bis nah an den Rand.
+- **Nur Werte:** Die Kachel zeigt Wert, Trendpfeil, Einheit, Alters-Pille,
+  Status-Pille, Zielbereich-Grenzen am Ring und das Verlaufs-Diagramm.
+  Akku, Zeit im Ziel, Wetter, Termine, Schritte und Uhrzeit sind bewusst
+  nicht auf der Kachel; sie bleiben auf dem Ziffernblatt. Wert, Trendpfeil,
+  Einheit und Alters-Pille sind dafür größer als auf dem Ziffernblatt.
+- **Zielbereich:** Die Grenzwerte stehen groß am Ring und zusätzlich als
+  Spanne (z. B. „3,9–10,0“) rechts in der Diagramm-Kopfzeile.
+- **Diagramm in der Fuge-Kachel (neu):** Die untere Glas-Kachel ist ein
+  ruhiges Panel nur für den Verlauf der letzten 3 Stunden. Eine dezente
+  Stunden-Hairline und Fuß-Ticks gliedern die Zeit. Das Zielband liegt
+  als Mint-Fläche mit gestrichelten Grenzlinien dahinter. Die Messwerte
+  laufen als glatte, monotone Welle (kein Überschwingen zwischen den
+  Punkten) in der Verlaufsskala des Rings: Rosé unten (tief), Mint im
+  Zielbereich, Amber oben (hoch), Rosé-Rot ganz oben. Darunter liegt eine
+  weiche Flächenfüllung in der Ringfarbe des aktuellen Werts, die neueste
+  Messung trägt einen leuchtenden Punkt mit Ring und hellem Kern. Ohne
+  Verlauf bleibt eine dezente Wellenlinie mit Zielband. Die Kopfzeile
+  zeigt links „Verlauf · 3 h“ (lokalisiert).
 - Die frühere Kachel-Stil-Umschaltung (Verlauf / großer Wert /
   IOB-COB) ist entfernt; die Kachel zeigt jetzt immer das
   Wellen-Design mit Diagramm. IOB und COB stehen weiter auf dem
@@ -80,27 +88,36 @@ Vorschau-Seite. Sie ist eine gerenderte Vorschau, kein Gerätefoto.
 ## English
 
 The swipeable glucose tile on the watch and the Wear app's main screen
-now use the same design as the **Glucy Wellen** watch face: night blue
-with the quiet dot raster and wave lines, the spectrum ring (rose-red
-→ mint in range → sage green → light gold → amber → rose-red at the
-top), Reiter marker, state pill, large reading, trend arrow, unit,
-age pill, glass discs and the Fuge glass tile.
+use the design of the **Glucy Wellen** watch face: night blue with the
+quiet dot raster and wave lines, the spectrum ring (rose-red → mint in
+range → sage green → light gold → amber → rose-red at the top), Reiter
+marker, state pill, large reading, trend arrow, unit, age pill, target
+range and the Fuge glass tile. The tile itself is reduced to the values
+and repeats no watch-face widgets.
 
 ### Tile (`GlucoseTileService`)
 
-- The tile renders the same round 450 px design as the watch face,
-  scaled to the screen size (`WellenTileBitmap.kt`). Corners stay
-  transparent and the ring reaches close to the rim.
-- **Glass discs:** battery with fill level and percentage on the left,
-  24 h time in range on the right. Weather, calendar events, steps and
-  the clock stay on the watch face; the tile shows no other widgets.
-- **Chart in the Fuge tile:** the bottom glass tile carries the last
-  3 hours as a smooth wave. Its colour comes from the same spectrum
-  scale as the ring: rose at the bottom (low), mint in target, amber
-  at the top (high), rose-red at the very top. The target range sits
-  behind it as a soft mint band, and the newest reading is a dot.
-  Without history a quiet wave line and the target band remain. The
-  label at the top left reads “History · 3 h” (localized).
+- The tile renders the round 450 px design, scaled to the screen size
+  (`WellenTileBitmap.kt`). Corners stay transparent and the ring reaches
+  close to the rim.
+- **Values only:** The tile shows the reading, trend arrow, unit, age
+  pill, state pill, target-range limits at the ring and the history
+  chart. Battery, time in range, weather, calendar events, steps and the
+  clock are left off the tile on purpose; they stay on the watch face.
+  Reading, trend arrow, unit and age pill are larger than on the face.
+- **Target range:** The limits sit large beside the ring and also as a
+  range (for example “3,9–10,0”) on the right of the chart header.
+- **Chart in the Fuge tile (new):** The bottom glass tile is a calm
+  panel for the last 3 hours only. A quiet hour hairline and foot ticks
+  divide the time. The target range sits behind it as a mint area with
+  dashed limit lines. The readings run as a smooth monotone wave (no
+  overshoot between points) in the ring's value scale: rose at the
+  bottom (low), mint in target, amber at the top (high), rose-red at the
+  very top. A soft area fill below the wave uses the current reading's
+  ring colour, and the newest reading carries a glowing dot with ring
+  and bright core. Without history a quiet wave line and the target
+  range remain. The header at the top left reads “History · 3 h”
+  (localized).
 - The old tile style switch (trace / large value / IOB-COB) is
   removed; the tile now always shows the Wellen design with the
   chart. IOB and COB stay on the watch face and as pills on the main

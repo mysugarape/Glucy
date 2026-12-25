@@ -32,8 +32,9 @@ class WellenTileMainTests(unittest.TestCase):
         for needle in (
             "WellenDesign.ringStops", "SweepGradient", "wellenPaletteFor",
             "MARKER_HALF_SWEEP", "MARKER_CAPSULE_WIDTH", "Fuge on glass",
-            "drawWaveTrace", "traceShader", "WellenDesign.traceStops()",
-            "WELLEN_TILE_RANGE_HOURS = 3", "bundledFaceTypeface",
+            "drawWellenChart", "monotonePath", "DashPathEffect", "traceShader",
+            "WellenDesign.traceStops()", "WELLEN_TILE_RANGE_HOURS = 3",
+            "bundledFaceTypeface", "rangePaint",
         ):
             self.assertIn(needle, tile)
         for forbidden in (
@@ -42,9 +43,18 @@ class WellenTileMainTests(unittest.TestCase):
         ):
             self.assertNotIn(forbidden, tile)
             self.assertNotIn(forbidden, service)
+        # The value tile repeats no face widgets: no battery or time-in-range discs.
+        for face_widget in (
+            "batteryPercent", "timeInRangePercent", "bundledFaceBatteryPercent",
+            "BundledFaceTimeInRange", "drawDisc", "isMmol",
+        ):
+            self.assertNotIn(face_widget, tile)
+        self.assertNotIn("batteryPercent", service)
+        self.assertNotIn("timeInRangePercent", service)
+        self.assertNotIn("bundledFaceBatteryPercent", service)
+        self.assertNotIn("BundledFaceTimeInRange", service)
         self.assertIn("wellenTileBitmap(", service)
         self.assertIn("NotificationHistorySource.getDisplayHistory", service)
-        self.assertIn("BundledFaceTimeInRange.percent", service)
         self.assertNotIn("WearTileStyle", service)
         settings = (
             ROOT / "Common/src/wear/java/tk/glucodata/ui/screens/SettingsScreen.kt"
@@ -87,6 +97,9 @@ class WellenTileMainTests(unittest.TestCase):
         self.assertIn("## English", doc)
         self.assertIn("GlucoseTileService", doc)
         self.assertIn("Verlaufsskala", doc)
+        self.assertNotIn("Akku mit Füllstand", doc)
+        self.assertIn("Zielbereich", doc)
+        self.assertIn("target range", doc)
 
 
 if __name__ == "__main__":
