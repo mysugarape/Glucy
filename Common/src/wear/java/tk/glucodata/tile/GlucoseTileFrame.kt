@@ -19,8 +19,12 @@ internal object GlucoseTileFrame {
      * round screen when w² + h² stays under the diameter squared, and the tile also gives up
      * a strip at the top for the system clock, so this leaves a margin on both.
      */
-    private const val WIDTH_SHARE = 0.84f
-    private const val HEIGHT_SHARE = 0.50f
+    /**
+     * Share of the screen diameter the square picture takes. The picture is a
+     * round Halo disc on transparent corners, so the round bezel clips nothing
+     * visible and the ring reaches close to the edge.
+     */
+    private const val SIDE_SHARE = 0.94f
 
     /** A picture wider than this only costs memory and PNG bytes on a watch-sized screen. */
     private const val MAX_WIDTH_PX = 640
@@ -37,9 +41,8 @@ internal object GlucoseTileFrame {
             screenWidthDp.takeIf { it > 0 } ?: FALLBACK_SCREEN_DP,
             screenHeightDp.takeIf { it > 0 } ?: FALLBACK_SCREEN_DP,
         )
-        val width = min((diameter * WIDTH_SHARE * dpi).roundToInt(), MAX_WIDTH_PX)
-        val height = (width * (HEIGHT_SHARE / WIDTH_SHARE)).roundToInt()
-        return Size(max(width, 1), max(height, 1))
+        val side = min((diameter * SIDE_SHARE * dpi).roundToInt(), MAX_WIDTH_PX)
+        return Size(max(side, 1), max(side, 1))
     }
 
     /** Side of the square picture used when there is a reading but no history to draw. */

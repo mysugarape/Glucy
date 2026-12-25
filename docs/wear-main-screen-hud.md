@@ -20,17 +20,22 @@ I now?" first and everything else second.
 
 ## Main screen, top to bottom
 
-1. **Hero card**
+1. **Hero dial (edge-to-edge)**
+   - Round dial fills the display to the bezel: 224 dp body, 222 dp canvas,
+     ring radius 86% of the half-width, 7 dp stroke. Minute ticks around
+     the rim give instrument feel and use the dead space at the edge.
    - State badge (dot + "In range" / "High" / "Low") left, reading age right.
-   - Value huge (68 sp) with the trend arrow directly beside it, tap =
+   - Value huge (64 sp) with the trend arrow directly beside it, tap =
      calibrate (unchanged behaviour).
    - Delta pill and, when the sensor shows two lanes, the second lane.
-   - **Range rail**: a custom drawn horizontal gauge. Target band segment in
+   - **Range rail**: circular target gauge. Target band segment in
      green, tick marks at the target limits, a glowing marker on the current
      value. Target limits printed under the rail. This is the signature
      element of the screen.
-2. **Chart card**: the existing interactive chart (pan, zoom, range chip,
-   scrub, tap to calibrate) in a slim dark glass frame.
+2. **Chart lens**: the existing interactive chart (pan, zoom, range chip,
+   scrub, tap to calibrate) in a round lens — 38 dp top radius, 56 dp
+   bottom radius — so it reads as part of the round dial, not a pasted
+   rectangle. Soft blue rim light, dark inner shading.
 3. **Metric pills**: IOB, COB, eIOB and peer sensors as glass pills with a
    small colour dot, uppercase label and condensed value.
 4. **Sensor capsule**: a circular life ring (percent inside) plus sensor name
@@ -44,5 +49,15 @@ I now?" first and everything else second.
 - No function is removed: tap value, tap rows, "+", chart gestures, range
   chip, peer tap, history, menu, empty/no-sensor/stale states all stay.
 - No hard-coded German UI text; use existing string resources.
-- Small screens first: nothing may draw outside the round bezel; paddings at
-  least 14 dp, cards at 15 dp horizontal margin.
+- Small screens first: nothing may draw outside the round bezel; the hero
+  dial may touch the bezel; hero/chart column uses 2 dp side padding;
+  content below the first viewport keeps 15 dp side padding.
+
+---
+
+## Deutsche Fassung (Kurzform)
+
+Der Hauptbildschirm füllt das runde Display bis zum Rand: großer
+Wert-Dial (224 dp) mit Zielband, Grenzen und Markierung, darunter eine
+runde Diagramm-Linse statt eines Rechtecks. Keine leere Fläche, oben nur
+die Uhrzeit. Alle Funktionen bleiben unverändert.

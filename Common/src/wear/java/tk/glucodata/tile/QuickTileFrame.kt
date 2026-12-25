@@ -15,12 +15,12 @@ internal object QuickTileFrame {
 
     // Normalised grid: a small header stays clear at the top, the 2-column
     // grid uses the rest of the round surface.
-    private const val LEFT = 0.18f
-    private const val RIGHT = 0.82f
-    private const val TOP = 0.19f
-    private const val BOTTOM = 0.87f
+    private const val LEFT = 0.17f
+    private const val RIGHT = 0.83f
+    private const val TOP = 0.165f
+    private const val BOTTOM = 0.875f
     private const val GAP_X = 0.05f
-    private const val GAP_Y = 0.045f
+    private const val GAP_Y = 0.04f
 
     data class Size(val widthPx: Int, val heightPx: Int)
 

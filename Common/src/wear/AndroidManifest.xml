@@ -31,9 +31,12 @@
             android:label="@string/app_name"
             android:launchMode="singleTask" />
 
+        <!-- Tiles are launched by the system tile host, which runs outside this
+             app. The activity must therefore be exported, or every tap on a
+             quick-add cell is dropped before it reaches the app. -->
         <activity
             android:name="tk.glucodata.tile.QuickAddActivity"
-            android:exported="false"
+            android:exported="true"
             android:excludeFromRecents="true"
             android:noHistory="true"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />

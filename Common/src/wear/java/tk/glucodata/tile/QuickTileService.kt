@@ -176,19 +176,25 @@ class QuickTileService : TileService() {
     private fun drawHeader(canvas: Canvas, width: Int, height: Int, density: Float) {
         val text = Applic.app?.getString(R.string.quick_tile_header) ?: "QUICK ADD"
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xFF93A4B8.toInt()
+            color = 0xFFA9C1DA.toInt()
             textAlign = Paint.Align.CENTER
-            textSize = 8.4f * density
+            textSize = 8.8f * density
             typeface = Typeface.create("sans-serif", Typeface.BOLD)
-            letterSpacing = 0.18f
+            letterSpacing = 0.20f
         }
-        canvas.drawText(text, width / 2f, height * 0.155f, paint)
+        val headerY = height * 0.115f
+        canvas.drawText(text, width / 2f, headerY, paint)
+        // Thin Halo divider: a short gradient light rather than a hard rule.
         val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0x338FC7FF
-            strokeWidth = 1f * density
+            strokeWidth = 1.2f * density
             strokeCap = Paint.Cap.ROUND
+            shader = LinearGradient(
+                width * 0.30f, 0f, width * 0.70f, 0f,
+                intArrayOf(0x008FC7FF, 0x808FC7FF.toInt(), 0x008FC7FF),
+                floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP,
+            )
         }
-        canvas.drawLine(width * 0.34f, height * 0.180f, width * 0.66f, height * 0.180f, line)
+        canvas.drawLine(width * 0.30f, headerY + height * 0.022f, width * 0.70f, headerY + height * 0.022f, line)
     }
 
     private fun drawCell(
@@ -199,53 +205,66 @@ class QuickTileService : TileService() {
         rows: Int,
     ) {
         val accent = if (value.isInsulin) INSULIN_COLOR else CARBS_COLOR
-        val corner = 13f * density
+        val corner = 18f * density
+        // Halo glass cell: deep gradient body with an accent-tinted corner glow
+        // so each cell reads as a lit lens, not a flat rectangle.
         val body = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = LinearGradient(
                 bounds.left, bounds.top, bounds.left, bounds.bottom,
-                intArrayOf(0xFF1A2638.toInt(), 0xFF0C1522.toInt()),
-                floatArrayOf(0f, 1f),
+                intArrayOf(0xFF213350.toInt(), 0xFF101D31.toInt(), 0xFF0A1424.toInt()),
+                floatArrayOf(0f, 0.55f, 1f),
                 Shader.TileMode.CLAMP,
             )
         }
         canvas.drawRoundRect(bounds, corner, corner, body)
+        val glow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = RadialGradient(
+                bounds.right - bounds.width() * 0.18f, bounds.top + bounds.height() * 0.20f,
+                bounds.width() * 0.85f,
+                intArrayOf((accent and 0x00FFFFFF) or (0x40 shl 24), 0x00000000),
+                floatArrayOf(0f, 1f), Shader.TileMode.CLAMP,
+            )
+        }
+        canvas.drawRoundRect(bounds, corner, corner, glow)
         val border = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = accent
-            alpha = 80
             style = Paint.Style.STROKE
-            strokeWidth = 1f * density
+            strokeWidth = 1.2f * density
+            shader = LinearGradient(
+                bounds.left, bounds.top, bounds.left, bounds.bottom,
+                intArrayOf((accent and 0x00FFFFFF) or (0xB8 shl 24), (accent and 0x00FFFFFF) or (0x2E shl 24)),
+                floatArrayOf(0f, 1f), Shader.TileMode.CLAMP,
+            )
         }
         canvas.drawRoundRect(bounds, corner, corner, border)
 
-        val pad = min(bounds.width(), bounds.height()) * 0.12f
-        val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = accent
-            style = Paint.Style.FILL
-        }
-        canvas.drawCircle(bounds.right - pad, bounds.top + pad, 2.2f * density, dot)
+        val pad = bounds.width() * 0.14f
+        val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accent; style = Paint.Style.FILL }
+        canvas.drawCircle(bounds.right - pad * 0.9f, bounds.top + pad * 0.85f, 2.6f * density, dot)
+        canvas.drawCircle(bounds.right - pad * 0.9f, bounds.top + pad * 0.85f, 5.4f * density,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply { color = (accent and 0x00FFFFFF) or (0x33 shl 24) })
 
         val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = accent
             textAlign = Paint.Align.LEFT
-            textSize = 7.6f * density
+            textSize = 8.2f * density
             typeface = Typeface.create("sans-serif", Typeface.BOLD)
-            letterSpacing = 0.10f
+            letterSpacing = 0.12f
         }
         val label = fitText(
             value.label.uppercase(),
             labelPaint,
             (bounds.width() - pad * 2.6f).coerceAtLeast(1f),
         )
-        canvas.drawText(label, bounds.left + pad, bounds.top + pad + labelPaint.textSize * 0.90f, labelPaint)
+        canvas.drawText(label, bounds.left + pad, bounds.top + pad * 1.20f, labelPaint)
 
         val amountPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xFFF2F6FA.toInt()
+            color = 0xFFF4F8FD.toInt()
             textAlign = Paint.Align.LEFT
-            textSize = (if (rows <= 2) 22f else 18f) * density
+            textSize = (if (rows <= 2) 27f else 22f) * density
             typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
         }
         val amount = QuickAddTileConfig.formatValue(value)
-        canvas.drawText(amount, bounds.left + pad, bounds.bottom - pad * 0.9f, amountPaint)
+        canvas.drawText(amount, bounds.left + pad, bounds.bottom - pad * 0.95f, amountPaint)
     }
 
     private fun fitText(text: String, paint: Paint, maxWidth: Float): String {
@@ -293,6 +312,12 @@ class QuickTileService : TileService() {
                     LayoutElementBuilders.Box.Builder()
                         .setWidth(dp(cellWidth))
                         .setHeight(dp(cellHeight))
+                        .addContent(
+                            LayoutElementBuilders.Spacer.Builder()
+                                .setWidth(expand())
+                                .setHeight(expand())
+                                .build(),
+                        )
                         .setModifiers(
                             ModifiersBuilders.Modifiers.Builder()
                                 .setClickable(

@@ -3,7 +3,10 @@ package tk.glucodata.tile
 import android.content.ComponentName
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.RadialGradient
+import android.graphics.Shader
 import android.graphics.Typeface
 import androidx.concurrent.futures.CallbackToFutureAdapter
 import androidx.wear.protolayout.ActionBuilders
@@ -170,7 +173,42 @@ class GlucoseTileService : TileService() {
             }
         }.onFailure { Log.stack(LOG_ID, "render", it) }.getOrNull()
             ?: return Frame()
-        return Frame(bitmap.toPng(), bitmap.width, bitmap.height, reading.timeMillis)
+        val halo = drawHaloDisc(bitmap)
+        return Frame(halo.toPng(), halo.width, halo.height, reading.timeMillis)
+    }
+
+    /** Halo disc behind the trace: full-size square, dark gradient, lifted glass disc, rim and ring. */
+    private fun drawHaloDisc(base: Bitmap): Bitmap {
+        val side = maxOf(base.width, base.height)
+        val out = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(out)
+        val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = LinearGradient(0f, 0f, 0f, side.toFloat(), intArrayOf(0xFF101B2D.toInt(), 0xFF0B1017.toInt(), 0xFF05080E.toInt()), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
+        }
+        canvas.drawRect(0f, 0f, side.toFloat(), side.toFloat(), bg)
+        val cx = side / 2f
+        val cy = side / 2f
+        val discR = side * 0.46f
+        val disc = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+            shader = RadialGradient(cx - side * 0.04f, cy - side * 0.06f, side * 0.36f, intArrayOf(0xB817345A.toInt(), 0xCC071322.toInt()), null, Shader.TileMode.CLAMP)
+        }
+        canvas.drawCircle(cx, cy, discR, disc)
+        val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.4f; color = 0x26FFFFFF }
+        canvas.drawCircle(cx, cy, discR, rim)
+        val ringR = side * 0.485f
+        val track = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = side * 0.014f; strokeCap = Paint.Cap.ROUND; color = 0xFF132840.toInt() }
+        canvas.drawArc(android.graphics.RectF(cx - ringR, cy - ringR, cx + ringR, cy + ringR), 170f, 260f, false, track)
+        val band = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = side * 0.014f; strokeCap = Paint.Cap.ROUND; color = 0xFF4FD18B.toInt() }
+        canvas.drawArc(android.graphics.RectF(cx - ringR, cy - ringR, cx + ringR, cy + ringR), -30f, 90f, false, band)
+        val contentSize = side * 0.80f
+        val scale = contentSize / maxOf(base.width, base.height)
+        val drawW = base.width * scale
+        val drawH = base.height * scale
+        val src = android.graphics.Rect(0, 0, base.width, base.height)
+        val dst = android.graphics.RectF(cx - drawW / 2f, cy - drawH / 2f, cx + drawW / 2f, cy + drawH / 2f)
+        canvas.drawBitmap(base, src, dst, Paint(Paint.ANTI_ALIAS_FLAG))
+        return out
     }
 
     /** Value tile plus the watch's local IOB/COB line; returns the base tile if none exists. */

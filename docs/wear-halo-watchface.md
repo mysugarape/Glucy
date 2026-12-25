@@ -11,7 +11,7 @@ Sideload installiert.
 ### Gestaltung und Werte
 
 - **Zielring um den Wert:** `BundledFaceValueDataSourceService` rendert
-  ein transparentes 320-px-Bild mit 260°-Zielring, Zielband aus den
+  ein transparentes 450-px-Bild (randnah bis an den Rand des runden Displays) mit 260°-Zielring, Zielband aus den
   echten Grenzwerten der App, Grenzwert-Beschriftung, Status-Pille
   (lokalisiert: Im Ziel / Hoch / Tief), großem Wert, Trendpfeil der
   App, Einheit und Alters-Pille. Der Marker sitzt auf dem Ring an der
@@ -102,7 +102,7 @@ Delivery stays on Watch Face Push through
 ### Design and values
 
 - **Target ring around the value:** `BundledFaceValueDataSourceService`
-  renders a transparent 320 px bitmap with a 260° target ring, the
+  renders a transparent 450 px bitmap that reaches the edge of the round display, with a 260° target ring, the
   in-range band from the app's real target limits, limit labels, a
   localized state pill (In range / High / Low), the large reading, the
   app's trend arrow, unit and age pill. The marker sits on the ring at

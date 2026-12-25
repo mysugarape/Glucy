@@ -11,12 +11,17 @@ import org.junit.Test
 import kotlin.math.hypot
 
 class GlucoseTileFrameTests {
-    @Test fun pictureFitsInsideARoundScreen() {
+    @Test fun pictureFillsTheRoundScreenWithATransparentCorner() {
         val density = 2f
         val screenDp = 216
         val size = GlucoseTileFrame.chartSize(screenDp, screenDp, density)
-        val diagonalDp = hypot(size.widthPx / density, size.heightPx / density)
-        assertTrue("corners must stay on the dial", diagonalDp < screenDp)
+        // The picture is a square Halo disc; its corners are transparent, so the
+        // round bezel only clips empty pixels. It must stay within the screen.
+        val sideDp = size.widthPx / density
+        assertTrue("disc must not exceed the dial", sideDp <= screenDp)
+        assertTrue("disc should reach the edge", sideDp >= screenDp * 0.9f)
+        assertEquals(size.widthPx, size.heightPx)
+        assertTrue(hypot(sideDp, sideDp) > screenDp)
     }
 
     @Test fun usesTheShorterSideOfANonSquareScreen() {

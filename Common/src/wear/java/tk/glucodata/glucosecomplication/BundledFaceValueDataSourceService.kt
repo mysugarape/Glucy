@@ -32,10 +32,11 @@ class BundledFaceValueDataSourceService : MultiSensorComplicationBase() {
 
 internal const val BUNDLED_FACE_HEADER_MAX_LANES = 3
 
-internal const val BUNDLED_FACE_HALO_SIZE = 320
-private const val HALO_CENTER = 160f
-private const val HALO_RING_RADIUS = 104f
-private const val HALO_DISC_RADIUS = 82f
+internal const val BUNDLED_FACE_HALO_SIZE = 450
+private const val HALO_CENTER_X = 225f
+private const val HALO_CENTER_Y = 238f
+private const val HALO_RING_RADIUS = 168f
+private const val HALO_DISC_RADIUS = 128f
 private const val HALO_ARC_START = 170f
 private const val HALO_ARC_SWEEP = 260f
 
@@ -57,8 +58,8 @@ internal fun bundledFaceHaloBitmap(
     val size = BUNDLED_FACE_HALO_SIZE
     val image = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(image)
-    val cx = HALO_CENTER
-    val cy = HALO_CENTER
+    val cx = HALO_CENTER_X
+    val cy = HALO_CENTER_Y
     val reading = values.firstOrNull()?.reading
     val isMmol = reading?.isMmol ?: ComplicationRenderer.isMmol()
     val app = Applic.app
@@ -104,7 +105,7 @@ internal fun bundledFaceHaloBitmap(
     val disc = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
         shader = RadialGradient(
-            cx - 20f, cy - 28f, 122f,
+            cx - 28f, cy - 40f, 172f,
             intArrayOf(0xB817345A.toInt(), 0xCC071322.toInt()), null, Shader.TileMode.CLAMP,
         )
     }
@@ -124,7 +125,7 @@ internal fun bundledFaceHaloBitmap(
         cx + HALO_RING_RADIUS, cy + HALO_RING_RADIUS)
     val track = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        strokeWidth = 9f
+        strokeWidth = 13f
         strokeCap = Paint.Cap.ROUND
         color = 0xFF132840.toInt()
     }
@@ -135,14 +136,14 @@ internal fun bundledFaceHaloBitmap(
     val bandSweep = (angle(high) - bandStart).coerceAtLeast(0f)
     val bloom = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        strokeWidth = 14f
+        strokeWidth = 19f
         strokeCap = Paint.Cap.ROUND
         color = 0x4D4FD18B
     }
     canvas.drawArc(arcBounds, bandStart, bandSweep, false, bloom)
     val band = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        strokeWidth = 7.4f
+        strokeWidth = 10.5f
         strokeCap = Paint.Cap.ROUND
         shader = LinearGradient(
             cx - HALO_RING_RADIUS, cy - HALO_RING_RADIUS,
@@ -171,11 +172,11 @@ internal fun bundledFaceHaloBitmap(
 
     if (value != null) {
         val (mx, my) = polar(angle(value), HALO_RING_RADIUS)
-        canvas.drawCircle(mx, my, 16f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        canvas.drawCircle(mx, my, 22f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = (stateColor and 0x00FFFFFF) or (0x3D shl 24)
         })
-        canvas.drawCircle(mx, my, 7.4f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = stateColor })
-        canvas.drawCircle(mx, my, 3.1f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt() })
+        canvas.drawCircle(mx, my, 10.5f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = stateColor })
+        canvas.drawCircle(mx, my, 4.4f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt() })
     }
 
     val bold = bundledFaceTypeface(plex, 700)
@@ -199,8 +200,8 @@ internal fun bundledFaceHaloBitmap(
     // Target limits beside the ends of the band (e.g. 3,9 and 10,0).
     val lowLabel = GlucoseFormatter.format(low, isMmol)
     val highLabel = GlucoseFormatter.format(high, isMmol)
-    drawCentered(lowLabel, cx - 122f, cy - 23f, 10f, 38f, medium, 0xFFB9D1EA.toInt())
-    drawCentered(highLabel, cx + 122f, cy - 23f, 10f, 38f, medium, 0xFFB9D1EA.toInt())
+    drawCentered(lowLabel, cx - 190f, cy - 36f, 14f, 52f, medium, 0xFFB9D1EA.toInt())
+    drawCentered(highLabel, cx + 190f, cy - 36f, 14f, 52f, medium, 0xFFB9D1EA.toInt())
 
     // State pill at the top of the glass.
     fun drawPill(text: String, centerY: Float, bg: Int, stroke: Int, dot: Int?, textColor: Int,
@@ -253,26 +254,26 @@ internal fun bundledFaceHaloBitmap(
         neutral -> 0xFFC9DCEC.toInt()
         else -> 0xFF9AF0CA.toInt()
     }
-    drawPill(stateText, cy - 55f, stateBg, stateStroke, stateColor, stateInk, 8.5f, bold)
+    drawPill(stateText, cy - 86f, stateBg, stateStroke, stateColor, stateInk, 12f, bold)
 
     if (reading == null || value == null) {
-        drawCentered("—", cx, cy + 2f, 56f, 150f, light, 0xFFB0BEC5.toInt())
+        drawCentered("—", cx, cy + 2f, 78f, 210f, light, 0xFFB0BEC5.toInt())
         return image
     }
 
     // Reading and trend arrow as one centred group; shrink long values so they
     // stay inside the glass instead of running into the ring.
     val rate = reading.rate.takeIf { it.isFinite() }
-    val arrowSize = if (rate == null) 0f else 32f
+    val arrowSize = if (rate == null) 0f else 46f
     val gap = if (rate == null) 0f else 5f
     val valuePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         typeface = semibold
-        textSize = 64f
+        textSize = 88f
         color = 0xFFF2F8FF.toInt()
         textAlign = Paint.Align.LEFT
         letterSpacing = -0.02f
     }
-    val maxTextWidth = 118f
+    val maxTextWidth = 170f
     var measured = valuePaint.measureText(reading.text)
     if (measured > maxTextWidth) {
         valuePaint.textSize *= maxTextWidth / measured
@@ -287,7 +288,7 @@ internal fun bundledFaceHaloBitmap(
             left + measured + gap, valueY - arrowSize / 2f - 4f)
     }
 
-    drawCentered(if (isMmol) "MMOL/L" else "MG/DL", cx, cy + 37f, 10f, 120f, medium,
+    drawCentered(if (isMmol) "MMOL/L" else "MG/DL", cx, cy + 52f, 14f, 170f, medium,
         0xFF8CA6C4.toInt(), 0.12f)
 
     if (nowMillis != null) {
@@ -297,7 +298,7 @@ internal fun bundledFaceHaloBitmap(
         } else {
             app?.getString(R.string.android_auto_minutes_ago, minutes) ?: "$minutes min ago"
         }
-        drawPill(age, cy + 60f, 0xFF0F2137.toInt(), 0x428FC7FF, null,
+        drawPill(age, cy + 84f, 0xFF0F2137.toInt(), 0x428FC7FF, null,
             0xFFD7E7F8.toInt(), 9.5f, medium)
     }
     return image

@@ -34,7 +34,7 @@ running app.
 ## What Halo shows
 
 - **Halo dial** — `BundledFaceValueDataSourceService` draws one
-  transparent 320 px photo image: a 260° target ring around the value
+  transparent 450 px photo image: a 260° target ring around the value
   with the in-range band (real target limits in the current unit),
   limit labels, state pill (`In range` / `High` / `Low`, localized),
   the reading with the app's trend arrow, unit and age pill. The glass

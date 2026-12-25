@@ -228,12 +228,12 @@ class WatchFacePackageTests(unittest.TestCase):
                 f"{service} does not offer {provider_type}",
             )
 
-    def test_halo_dial_uses_wide_multisensor_provider_and_320_bitmap(self):
+    def test_halo_dial_uses_wide_multisensor_provider_and_450_bitmap(self):
         face = parse(WATCHFACE / "res/raw/watchface.xml")
         slot = slots_by_id(face)["5"]
         self.assertEqual(
             (slot.get("x"), slot.get("y"), slot.get("width"), slot.get("height")),
-            ("65", "58", "320", "320"),
+            ("0", "0", "450", "450"),
         )
         policy = slot.find("DefaultProviderPolicy")
         self.assertTrue(policy.get("primaryProvider").endswith("BundledFaceValueDataSourceService"))
@@ -247,8 +247,8 @@ class WatchFacePackageTests(unittest.TestCase):
             ROOT / "Common/src/wear/java/tk/glucodata/glucosecomplication/BundledFaceValueDataSourceService.kt"
         ).read_text()
         self.assertIn("bundledFaceHaloBitmap(values", provider)
-        self.assertIn("BUNDLED_FACE_HALO_SIZE = 320", provider)
-        self.assertIn("HALO_RING_RADIUS = 104f", provider)
+        self.assertIn("BUNDLED_FACE_HALO_SIZE = 450", provider)
+        self.assertIn("HALO_RING_RADIUS = 168f", provider)
         self.assertIn("HALO_ARC_START = 170f", provider)
         self.assertIn("HALO_ARC_SWEEP = 260f", provider)
         self.assertIn("Natives::targetlow", provider)
@@ -259,7 +259,7 @@ class WatchFacePackageTests(unittest.TestCase):
             ROOT / "Common/src/wear/java/tk/glucodata/glucosecomplication/BundledFaceValueDataSourceService.kt"
         ).read_text()
         for needle in (
-            "HALO_DISC_RADIUS = 82f",
+            "HALO_DISC_RADIUS = 128f",
             "R.string.in_range",
             "R.string.high_range",
             "R.string.low_range",
@@ -270,8 +270,8 @@ class WatchFacePackageTests(unittest.TestCase):
             "GlucoseFormatter.format(high, isMmol)",
             "ComplicationRenderer.drawArrow(canvas, arrowSize",
             "R.string.android_auto_minutes_ago",
-            "stateText, cy - 55f",
-            "drawPill(age, cy + 60f",
+            "stateText, cy - 86f",
+            "drawPill(age, cy + 84f",
         ):
             self.assertIn(needle, provider)
 
@@ -482,7 +482,7 @@ class WatchFacePackageTests(unittest.TestCase):
                 pair = {first.get("slotId"), second.get("slotId")}
                 self.assertTrue(disjoint(tap_rect(first), tap_rect(second)),
                     f"slot tap areas {pair} must not overlap")
-                # The dial is a transparent 320 px overlay around the ring; its
+                # The dial is a transparent 450 px overlay around the ring; its
                 # visual box may overlap other slots, the touch areas may not.
                 if "5" not in pair:
                     self.assertTrue(disjoint(rect(first), rect(second)),
@@ -553,7 +553,7 @@ class WatchFacePackageTests(unittest.TestCase):
         ellipse = ring.find("PartDraw/Ellipse")
         self.assertEqual(
             (ellipse.get("x"), ellipse.get("y"), ellipse.get("width"), ellipse.get("height")),
-            ("121", "114", "208", "208"),
+            ("57", "70", "336", "336"),
         )
         self.assertIsNotNone(ellipse.find("Stroke"))
 

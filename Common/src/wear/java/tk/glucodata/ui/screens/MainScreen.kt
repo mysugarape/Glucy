@@ -272,7 +272,7 @@ fun MainScreen(
                         latestHistoryTimestampMillis = 0L,
                         nowMillis = now,
                     )
-                    Column(Modifier.padding(horizontal = 15.dp)) {
+                    Column(Modifier.padding(horizontal = 2.dp)) {
                         if (newestReading != null && status.isFresh) {
                             HudHeroDial(
                                 point = newestReading,
@@ -285,20 +285,20 @@ fun MainScreen(
                                 ageText = sensorReadingAge(now, newestReading.timestamp).format(deltaContext),
                                 onClick = { onCalibrateReading(newestReading) },
                             )
-                            Spacer(Modifier.height(7.dp))
+                            Spacer(Modifier.height(2.dp))
                             HudChartCard(
                                 chartRangeIndex = chartRangeIndex,
                                 onRangeIndexChange = { chartRangeIndex = it },
                                 onGestureOwnership = { chartOwnsDrag = it },
                                 onCalibrateReading = onCalibrateReading,
                             )
-                            Spacer(Modifier.height(9.dp))
+                            Spacer(Modifier.height(6.dp))
                             HudMetrics(
                                 activity = journalActivity,
                                 peers = peerReadings,
                                 onPeerClick = { tk.glucodata.ui.WearSensorSelection.makePrimary(it) },
                             )
-                            Spacer(Modifier.height(9.dp))
+                            Spacer(Modifier.height(6.dp))
                             HudSensorCard(
                                 sensorId = snap?.sensorId,
                                 revision = revision,
@@ -475,10 +475,10 @@ private fun HudHeroDial(
     val secondLane = dvs.secondaryStr ?: dvs.tertiaryStr
 
     Box(
-        modifier = modifier.fillMaxWidth().height(176.dp),
+        modifier = modifier.fillMaxWidth().height(224.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Canvas(Modifier.size(172.dp)) {
+        Canvas(Modifier.size(222.dp)) {
             val c = center
             val outer = size.minDimension / 2f
             // One state-tinted halo behind the glass body.
@@ -513,8 +513,22 @@ private fun HudHeroDial(
                 center = c,
                 style = Stroke(1.dp.toPx(), cap = StrokeCap.Round),
             )
-            val ringR = outer * 0.80f
-            val stroke = 6.dp.toPx()
+            // Minute ticks around the dial — instrument feel, fills the bezel.
+            for (i in 0..59) {
+                val a = Math.toRadians((i * 6f - 90f).toDouble())
+                val big = i % 5 == 0
+                val r0 = outer * (if (big) 0.965f else 0.978f)
+                val r1 = outer * 0.985f
+                drawLine(
+                    color = Color.White.copy(alpha = if (big) 0.28f else 0.13f),
+                    start = Offset(c.x + r0 * kotlin.math.cos(a).toFloat(), c.y + r0 * kotlin.math.sin(a).toFloat()),
+                    end = Offset(c.x + r1 * kotlin.math.cos(a).toFloat(), c.y + r1 * kotlin.math.sin(a).toFloat()),
+                    strokeWidth = (if (big) 1.6f else 1f).dp.toPx(),
+                    cap = StrokeCap.Round,
+                )
+            }
+            val ringR = outer * 0.86f
+            val stroke = 7.dp.toPx()
             val startAngle = 135f
             val sweepAngle = 270f
             val arcTopLeft = Offset(c.x - ringR, c.y - ringR)
@@ -585,7 +599,7 @@ private fun HudHeroDial(
 
         // Content stays inside the inner disc of the dial.
         Column(
-            modifier = Modifier.width(122.dp).padding(top = 2.dp),
+            modifier = Modifier.width(168.dp).padding(top = 2.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Row(
@@ -634,8 +648,8 @@ private fun HudHeroDial(
                         .padding(horizontal = 2.dp),
                     fontFamily = PlexDataCondensed,
                     fontWeight = FontWeight.Bold,
-                    fontSize = if (secondLane != null) 40.sp else 52.sp,
-                    lineHeight = if (secondLane != null) 44.sp else 56.sp,
+                    fontSize = if (secondLane != null) 50.sp else 64.sp,
+                    lineHeight = if (secondLane != null) 54.sp else 68.sp,
                     color = valueColor,
                     maxLines = 1,
                 )
@@ -686,7 +700,7 @@ private fun HudHeroDial(
 
         if (hasTarget) {
             Row(
-                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp).width(124.dp),
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp).width(166.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
@@ -735,22 +749,29 @@ private fun HudChartCard(
     onCalibrateReading: (GlucosePoint) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(30.dp)
+    val shape = RoundedCornerShape(topStart = 38.dp, topEnd = 38.dp, bottomStart = 56.dp, bottomEnd = 56.dp)
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(124.dp)
+            .height(118.dp)
             .drawBehind {
                 drawRoundRect(
-                    color = Color(0xFF8FC7FF).copy(alpha = 0.10f),
-                    topLeft = Offset(-5.dp.toPx(), -5.dp.toPx()),
-                    size = Size(size.width + 10.dp.toPx(), size.height + 10.dp.toPx()),
-                    cornerRadius = CornerRadius(35.dp.toPx(), 35.dp.toPx()),
+                    color = Color(0xFF8FC7FF).copy(alpha = 0.14f),
+                    topLeft = Offset(-3.dp.toPx(), -3.dp.toPx()),
+                    size = Size(size.width + 6.dp.toPx(), size.height + 6.dp.toPx()),
+                    cornerRadius = CornerRadius(44.dp.toPx(), 44.dp.toPx()),
                     style = Stroke(1.dp.toPx()),
+                )
+                drawRoundRect(
+                    color = Color.Black.copy(alpha = 0.45f),
+                    topLeft = Offset(0.dp.toPx(), 6.dp.toPx()),
+                    size = size,
+                    cornerRadius = CornerRadius(48.dp.toPx(), 48.dp.toPx()),
+                    style = Stroke(6.dp.toPx()),
                 )
             }
             .hudGlass(shape, HudCardTop, HudCardBottom)
-            .padding(horizontal = 4.dp, vertical = 2.dp),
+            .padding(horizontal = 8.dp, vertical = 4.dp),
     ) {
         InteractiveWearChartPanel(
             initialRangeIndex = DEFAULT_DASHBOARD_RANGE_INDEX,
