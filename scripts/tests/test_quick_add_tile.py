@@ -42,6 +42,11 @@ class QuickAddTileLibraryTests(unittest.TestCase):
             "QuickTileFrame.cells(", "QuickAddTileConfig.formatValue(value)",
         ):
             self.assertIn(needle, bitmap)
+        # Tile text is readable at watch size: header, label and value are large.
+        self.assertIn("textSize = 16.4f * s", bitmap)
+        self.assertIn("labelSize = (if (rows <= 2) 18f else 16f) * s", bitmap)
+        self.assertIn("textSize = (if (rows <= 2) 56f else 40f) * s", bitmap)
+        self.assertIn("textScaleX = 0.90f", bitmap)
         self.assertIn("wellenQuickTileBitmap(", service)
         self.assertIn("QuickTileFrame.header()", service)
         self.assertIn("QuickAddActivity.SLOT_EDITOR", service)

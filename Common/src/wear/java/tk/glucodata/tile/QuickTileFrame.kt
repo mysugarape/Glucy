@@ -23,10 +23,10 @@ internal object QuickTileFrame {
     private const val GAP_Y = 0.04f
 
     // Glass header pill above the first row; tapping it opens the editor.
-    private const val HEADER_LEFT = 0.28f
-    private const val HEADER_RIGHT = 0.72f
-    private const val HEADER_TOP = 0.06f
-    private const val HEADER_BOTTOM = 0.13f
+    private const val HEADER_LEFT = 0.25f
+    private const val HEADER_RIGHT = 0.75f
+    private const val HEADER_TOP = 0.065f
+    private const val HEADER_BOTTOM = 0.135f
 
     data class Size(val widthPx: Int, val heightPx: Int)
 

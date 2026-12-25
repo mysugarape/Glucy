@@ -22,8 +22,9 @@ import tk.glucodata.glucosecomplication.bundledFaceTypeface
  * field with dot raster and wave lines, a glass header pill, and the four to
  * six fixed values as Fuge glass tiles with a Reiter marker capsule. Insulin
  * cells use the chrome blue, carb cells the amber of the ring; the big value
- * stays in reading ink. Coordinates use the 450 px design space of the watch
- * face, scaled to the tile size.
+ * stays in reading ink. Header, name and value text are sized to be read at
+ * watch distance. Coordinates use the 450 px design space of the watch face,
+ * scaled to the tile size.
  */
 internal fun wellenQuickTileBitmap(
     widthPx: Int,
@@ -128,31 +129,32 @@ internal fun wellenQuickTileBitmap(
     val headerCenterX = (head.left + head.right) / 2f * width
     val headerCenterY = (head.top + head.bottom) / 2f * height
     val headerMaxWidth = (head.right - head.left) * width
+    // Header text at tile size: nearly the height of the header band.
     val headerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         this.typeface = bold
-        textSize = 11.4f * s
-        color = WellenDesign.AGE_INK
-        letterSpacing = 0.75f / 11.4f
+        textSize = 16.4f * s
+        color = WellenDesign.INK
+        letterSpacing = 0.55f / 16.4f
     }
     val textWidth = headerPaint.measureText(headerText)
-    val pillWidth = minOf(35f * s + textWidth, headerMaxWidth)
-    val pillHeight = 24f * s
+    val pillWidth = minOf(40f * s + textWidth, headerMaxWidth)
+    val pillHeight = 27f * s
     val pillLeft = headerCenterX - pillWidth / 2f
     val pillRect = RectF(
         pillLeft, headerCenterY - pillHeight / 2f,
         pillLeft + pillWidth, headerCenterY + pillHeight / 2f,
     )
-    canvas.drawRoundRect(pillRect, 12f * s, 12f * s, fillPaint(WellenDesign.PILL_SURFACE))
-    canvas.drawRoundRect(pillRect, 12f * s, 12f * s,
-        strokePaint(WellenDesign.CHROME, 1f * s).apply { alpha = 77 })
-    canvas.drawCircle(pillLeft + 14f * s, headerCenterY, 3f * s, fillPaint(WellenDesign.IN_RANGE))
+    canvas.drawRoundRect(pillRect, 13.5f * s, 13.5f * s, fillPaint(WellenDesign.PILL_SURFACE))
+    canvas.drawRoundRect(pillRect, 13.5f * s, 13.5f * s,
+        strokePaint(WellenDesign.CHROME, 1.1f * s).apply { alpha = 77 })
+    canvas.drawCircle(pillLeft + 16f * s, headerCenterY, 3.4f * s, fillPaint(WellenDesign.IN_RANGE))
     headerPaint.textAlign = Paint.Align.LEFT
-    val maxHeaderText = (pillWidth - 35f * s).coerceAtLeast(1f)
+    val maxHeaderText = (pillWidth - 40f * s).coerceAtLeast(1f)
     if (headerPaint.measureText(headerText) > maxHeaderText) {
         headerPaint.textSize *= maxHeaderText / headerPaint.measureText(headerText)
     }
     canvas.drawText(
-        headerText, pillLeft + 23f * s,
+        headerText, pillLeft + 26f * s,
         headerCenterY - (headerPaint.ascent() + headerPaint.descent()) / 2f, headerPaint,
     )
 
@@ -214,51 +216,54 @@ private fun drawQuickCell(
         strokePaint(WellenDesign.GLASS_EDGE, 1f * s, Paint.Cap.ROUND).apply { alpha = 46 },
     )
 
-    val pad = 11f * s
+    val pad = 10f * s
     // Reiter marker capsule: soft glow, accent capsule and bright core.
     val capLeft = bounds.left + pad
     val capTop = bounds.top + pad
-    val capsule = RectF(capLeft, capTop, capLeft + 26f * s, capTop + 5.2f * s)
-    canvas.drawRoundRect(capsule, 2.6f * s, 2.6f * s, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    val capsule = RectF(capLeft, capTop, capLeft + 28f * s, capTop + 6f * s)
+    canvas.drawRoundRect(capsule, 3f * s, 3f * s, Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = accent
         alpha = 110
-        maskFilter = BlurMaskFilter(3.2f * s, BlurMaskFilter.Blur.NORMAL)
+        maskFilter = BlurMaskFilter(3.4f * s, BlurMaskFilter.Blur.NORMAL)
     })
-    canvas.drawRoundRect(capsule, 2.6f * s, 2.6f * s, fillPaint(accent))
-    val core = RectF(capLeft + 6f * s, capTop + 1.7f * s, capLeft + 20f * s, capTop + 3.5f * s)
-    canvas.drawRoundRect(core, 0.9f * s, 0.9f * s, fillPaint(blendColor(accent, 0xFFFFFFFF.toInt(), 0.5f)))
+    canvas.drawRoundRect(capsule, 3f * s, 3f * s, fillPaint(accent))
+    val core = RectF(capLeft + 6.5f * s, capTop + 2f * s, capLeft + 21.5f * s, capTop + 4f * s)
+    canvas.drawRoundRect(core, 1f * s, 1f * s, fillPaint(blendColor(accent, 0xFFFFFFFF.toInt(), 0.5f)))
 
-    // Label in the type accent, fitted to the cell width.
+    // Label in the type accent, as large as the cell width allows.
     val maxText = (bounds.width() - pad * 2f).coerceAtLeast(1f)
+    val labelSize = (if (rows <= 2) 18f else 16f) * s
     val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         typeface = bold
         color = accent
-        textSize = 9.6f * s
-        letterSpacing = 0.55f / 9.6f
+        textSize = labelSize
+        letterSpacing = 0.45f / labelSize
         textAlign = Paint.Align.LEFT
     }
     val label = value.label.uppercase(Locale.getDefault())
     if (labelPaint.measureText(label) > maxText) {
         labelPaint.textSize *= maxText / labelPaint.measureText(label)
     }
-    val labelCenterY = capTop + 5.2f * s + 8.5f * s
+    val labelCenterY = capTop + 6f * s + (if (rows <= 2) 11.5f else 10f) * s
     canvas.drawText(
         label, bounds.left + pad,
         labelCenterY - (labelPaint.ascent() + labelPaint.descent()) / 2f, labelPaint,
     )
 
-    // Big value in reading ink, like the glucose reading on the dial.
+    // Big value in reading ink, like the glucose reading on the dial. The
+    // slightly condensed numerals keep amount and unit readable in the cell.
     val valuePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         typeface = semibold
         color = WellenDesign.INK
-        textSize = (if (rows <= 2) 30f else 23f) * s
+        textSize = (if (rows <= 2) 56f else 40f) * s
+        textScaleX = 0.90f
         textAlign = Paint.Align.LEFT
     }
     val text = QuickAddTileConfig.formatValue(value)
     if (valuePaint.measureText(text) > maxText) {
         valuePaint.textSize *= maxText / valuePaint.measureText(text)
     }
-    val valueCenterY = bounds.top + bounds.height() * 0.64f
+    val valueCenterY = bounds.top + bounds.height() * (if (rows <= 2) 0.66f else 0.67f)
     canvas.drawText(
         text, bounds.left + pad,
         valueCenterY - (valuePaint.ascent() + valuePaint.descent()) / 2f, valuePaint,

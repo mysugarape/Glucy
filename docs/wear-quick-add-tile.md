@@ -38,8 +38,11 @@ sechs feste Werte fest und trägt sie weiter mit einem kurzen Tipp ein.
   Glasverlauf, Lichtkante und Fuge. Eine kleine Reiter-Kapsel mit Kern und
   Schein markiert die Spalte: Blau (`CHROME`) für Insulin, Amber (`HIGH`) für
   Kohlenhydrate. Label in der Akzentfarbe, großer Wert in der Lese-Farbe.
-  Gerendert wird in `WellenQuickTileBitmap.kt` (450er-Designraum, auf die
-  Kachelgröße skaliert).
+  Die Beschriftung ist deutlich größer als in der ersten Fassung: Kopf-Pille
+  mit 16,4er-Schrift, Name mit 16–18er-Schrift und der Wert mit Einheit mit
+  40–56er-Schrift (leicht schmaler gesetzt, damit Menge und Einheit in die
+  Kachel passen). Gerendert wird in `WellenQuickTileBitmap.kt`
+  (450er-Designraum, auf die Kachelgröße skaliert).
 - **Kurzer Tipp:** Ein Tipp auf eine Glas-Kachel startet wie bisher
   `QuickAddActivity`, die den Wert sofort in die Journal-Warteschlange legt
   und eine kurze Bestätigung zeigt. Insulinwerte tragen ihre `presetId`
@@ -97,8 +100,11 @@ still logs them with one short tap.
 - **Fuge glass tiles:** Each fixed value sits in a glass tile with glass
   gradient, light edge and joint. A small Reiter capsule with core and glow
   marks the column: chrome blue for insulin, amber for carbs. Label in the
-  accent colour, big value in reading ink. Drawn in `WellenQuickTileBitmap.kt`
-  (450 px design space, scaled to the tile size).
+  accent colour, big value in reading ink. The text is clearly larger than in
+  the first version: header pill at 16.4 px, name at 16–18 px and the value
+  with unit at 40–56 px (set slightly narrower so amount and unit fit the
+  tile). Drawn in `WellenQuickTileBitmap.kt` (450 px design space, scaled to
+  the tile size).
 - **Short tap:** A tap on a glass tile starts `QuickAddActivity` as before,
   which puts the value straight into the journal outbox and shows a short
   confirmation. Insulin values carry their `presetId`, so the phone links the
