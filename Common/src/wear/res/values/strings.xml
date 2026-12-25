@@ -127,7 +127,7 @@
     <string name="quick_tile_header">QUICK ADD</string>
     <string name="quick_tile_settings_button">Quick-add tile</string>
     <string name="quick_tile_settings_title">Quick-add tile</string>
-    <string name="quick_tile_settings_hint">4 to 6 fixed values. One tap on the tile logs one value.</string>
+    <string name="quick_tile_settings_hint">4 to 6 fixed values from the phone insulin and food libraries. One tap on the tile logs one value. Tap the tile header to edit the values.</string>
     <string name="quick_tile_add_title">Add fixed value</string>
     <string name="quick_tile_name">Name</string>
     <string name="quick_tile_add">Add</string>
@@ -138,6 +138,14 @@
     <string name="quick_tile_min">At least 4 values</string>
     <string name="quick_tile_max">At most 6 values</string>
     <string name="quick_tile_delete">Delete</string>
+    <string name="quick_tile_choose_insulin">Choose insulin type</string>
+    <string name="quick_tile_choose_food">Choose food</string>
+    <string name="quick_tile_insulin_from_library">From the phone insulin library</string>
+    <string name="quick_tile_food_from_library">From the phone food library</string>
+    <string name="quick_tile_no_insulin_library">No insulin library received from the phone - enter a name.</string>
+    <string name="quick_tile_no_food_library">No food library received from the phone - enter a name.</string>
+    <string name="quick_tile_manual_name">Own name</string>
+    <string name="quick_tile_library_pick">Choose from library</string>
     <string name="watchface_event_label">Event</string>
     <string name="watchface_steps_label">Steps</string>
 </resources>

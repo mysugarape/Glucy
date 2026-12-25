@@ -39,7 +39,7 @@
     <string name="quick_tile_header">SCHNELL EINTRAGEN</string>
     <string name="quick_tile_settings_button">Schnell-Kachel</string>
     <string name="quick_tile_settings_title">Schnell-Kachel</string>
-    <string name="quick_tile_settings_hint">4 bis 6 feste Werte. Ein Tipp auf die Kachel trägt einen Wert ein.</string>
+    <string name="quick_tile_settings_hint">4 bis 6 feste Werte aus den Insulin- und Lebensmittelbibliotheken der Handy-App. Ein Tipp auf die Kachel trägt einen Wert ein. Kopf der Kachel antippen zum Bearbeiten.</string>
     <string name="quick_tile_add_title">Festen Wert hinzufügen</string>
     <string name="quick_tile_name">Name</string>
     <string name="quick_tile_add">Hinzufügen</string>
@@ -50,6 +50,14 @@
     <string name="quick_tile_min">Mindestens 4 Werte</string>
     <string name="quick_tile_max">Höchstens 6 Werte</string>
     <string name="quick_tile_delete">Löschen</string>
+    <string name="quick_tile_choose_insulin">Insulinart wählen</string>
+    <string name="quick_tile_choose_food">Lebensmittel wählen</string>
+    <string name="quick_tile_insulin_from_library">Aus der Insulinbibliothek der Handy-App</string>
+    <string name="quick_tile_food_from_library">Aus der Lebensmittelbibliothek der Handy-App</string>
+    <string name="quick_tile_no_insulin_library">Keine Insulinbibliothek von der Handy-App erhalten - Name selbst eingeben.</string>
+    <string name="quick_tile_no_food_library">Keine Lebensmittelbibliothek von der Handy-App erhalten - Name selbst eingeben.</string>
+    <string name="quick_tile_manual_name">Eigener Name</string>
+    <string name="quick_tile_library_pick">Aus Bibliothek wählen</string>
     <string name="watchface_event_label">Termin</string>
     <string name="watchface_steps_label">Schritte</string>
 </resources>
