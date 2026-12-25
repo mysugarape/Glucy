@@ -307,7 +307,7 @@ class WearIobAgreementTests {
 
     private fun watchCob(entries: List<JournalEntry>, atMillis: Long, rate: Float = rateGramsPerHour): Float? =
         WearJournalIob.cobGrams(
-            WearJournalSync.decode(WearJournalBridge.encode(entries, emptyList()) { rate }),
+            WearJournalSync.decode(WearJournalBridge.encode(entries, emptyList(), carbAbsorptionGramsPerHourAt = { rate })),
             atMillis
         )
 
@@ -369,7 +369,7 @@ class WearIobAgreementTests {
     fun cobIsUnavailableWhenACarbEntryHasNoMinutes() {
         // An old phone's payload: the encoder minus the absorption section. A number built from the
         // entries that do have minutes would disagree with the phone, so COB is withheld.
-        val full = WearJournalBridge.encode(listOf(carb(40f, durationMinutes = 90)), emptyList()) { rateGramsPerHour }
+        val full = WearJournalBridge.encode(listOf(carb(40f, durationMinutes = 90)), emptyList(), carbAbsorptionGramsPerHourAt = { rateGramsPerHour })
         val oldPhone = full.copyOf(full.size - 4) // drops u16 count + one u16 minutes
         val journal = WearJournalSync.decode(oldPhone)
         assertEquals(1, journal.entries.size)
@@ -386,7 +386,7 @@ class WearIobAgreementTests {
     @Test
     fun aPendingWatchCarbIsNotCountedAndDoesNotWithholdCob() {
         val confirmed = WearJournalSync.decode(
-            WearJournalBridge.encode(listOf(carb(40f, durationMinutes = 90)), emptyList()) { rateGramsPerHour }
+            WearJournalBridge.encode(listOf(carb(40f, durationMinutes = 90)), emptyList(), carbAbsorptionGramsPerHourAt = { rateGramsPerHour })
         )
         val pending = WearJournalSync.Entry(
             timestampMs = doseTime, id = 0L, type = WearJournalSync.TYPE_CARBS,

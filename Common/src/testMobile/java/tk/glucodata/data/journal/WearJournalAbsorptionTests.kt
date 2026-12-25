@@ -159,7 +159,7 @@ class WearJournalAbsorptionTests {
                 isBuiltIn = false, isArchived = false, countsTowardIob = true, sortOrder = it,
             )
         }
-        val bytes = WearJournalBridge.encode(entries, presets) { 35f }
+        val bytes = WearJournalBridge.encode(entries, presets, carbAbsorptionGramsPerHourAt = { 35f })
         // MessageClient.MAX_MESSAGE_SIZE is 100 KiB.
         assertTrue("payload is ${bytes.size} bytes", bytes.size < 100 * 1024)
         val journal = WearJournalSync.decode(bytes)
