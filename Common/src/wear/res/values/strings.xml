@@ -138,4 +138,6 @@
     <string name="quick_tile_min">At least 4 values</string>
     <string name="quick_tile_max">At most 6 values</string>
     <string name="quick_tile_delete">Delete</string>
+    <string name="watchface_event_label">Event</string>
+    <string name="watchface_steps_label">Steps</string>
 </resources>
