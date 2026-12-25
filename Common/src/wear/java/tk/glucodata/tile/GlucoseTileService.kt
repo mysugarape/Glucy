@@ -2,12 +2,6 @@ package tk.glucodata.tile
 
 import android.content.ComponentName
 import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.LinearGradient
-import android.graphics.Paint
-import android.graphics.RadialGradient
-import android.graphics.Shader
-import android.graphics.Typeface
 import androidx.concurrent.futures.CallbackToFutureAdapter
 import androidx.wear.protolayout.ActionBuilders
 import androidx.wear.protolayout.ColorBuilders.argb
@@ -23,46 +17,32 @@ import androidx.wear.tiles.TileBuilders
 import androidx.wear.tiles.TileService
 import com.google.common.util.concurrent.ListenableFuture
 import java.io.ByteArrayOutputStream
+import java.util.Locale
 import java.util.concurrent.Executors
 import tk.glucodata.Applic
 import tk.glucodata.Log
 import tk.glucodata.MainActivity
+import tk.glucodata.NotificationHistorySource
 import tk.glucodata.Notify
 import tk.glucodata.R
-import tk.glucodata.WearJournalSync
-import tk.glucodata.data.journal.WearJournalIobDisplay
-import tk.glucodata.glucosecomplication.ComplicationRenderer
+import tk.glucodata.glucosecomplication.BundledFaceTimeInRange
 import tk.glucodata.glucosecomplication.GlucoseComplicationData
-import java.util.Locale
+import tk.glucodata.glucosecomplication.bundledFaceBatteryPercent
+import tk.glucodata.glucosecomplication.bundledFaceTargets
+import tk.glucodata.ui.util.GlucoseFormatter
 
 /**
- * The current glucose on a tile: value, trend arrow, reading time and the recent trace, drawn
- * by the same renderer as the chart complications. Tapping it opens the app.
+ * The glucose tile in the "Glucy Wellen" design of the watch face: night-blue
+ * field, spectrum ring with the Reiter marker, reading, trend arrow, state and
+ * age pills, glass discs and the Fuge glass tile with the recent trace as a
+ * wave in the ring's value scale. Weather and calendar stay on the face.
+ * Tapping the tile opens the app.
  *
- * Tiles are laid out by the system, which can only show what a layout describes, so the
- * picture is rendered here and handed over as one image resource. Rendering reads history
- * through the native store, so both callbacks do it off the main thread.
+ * Tiles are laid out by the system, which can only show what a layout
+ * describes, so the picture is rendered here and handed over as one image
+ * resource. Rendering reads history through the native store, so both
+ * callbacks do it off the main thread.
  */
-/** Watch-local tile style: 0 trace, 1 large value, 2 value with IOB/COB. */
-object WearTileStyle {
-    private const val PREFS = "wear_tile_style"
-    private const val KEY = "style"
-    const val COUNT = 3
-
-    fun style(context: android.content.Context?): Int =
-        if (context == null) 0 else runCatching {
-            context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE).getInt(KEY, 0)
-        }.getOrDefault(0).coerceIn(0, COUNT - 1)
-
-    fun setStyle(context: android.content.Context, value: Int) {
-        runCatching {
-            context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
-                .edit().putInt(KEY, value.coerceIn(0, COUNT - 1)).apply()
-        }
-        GlucoseTileService.update()
-    }
-}
-
 class GlucoseTileService : TileService() {
 
     /** One rendering: the picture's PNG, or null when there is no reading to show. */
@@ -141,100 +121,58 @@ class GlucoseTileService : TileService() {
         density: Float,
         expectedReadingTimeMillis: Long? = null,
     ): Frame {
-        val isMmol = ComplicationRenderer.isMmol()
-        val size = GlucoseTileFrame.chartSize(screenWidthDp, screenHeightDp, density)
         val reading = runCatching { GlucoseComplicationData.currentReading() }.getOrNull()
             ?.takeIf { expectedReadingTimeMillis == null || it.timeMillis == expectedReadingTimeMillis }
-        if (reading == null) return Frame()
-        val style = runCatching { WearTileStyle.style(Applic.app) }.getOrDefault(0)
-        val bitmap = runCatching {
-            when (style) {
-                1, 2 -> {
-                    val side = if (style == 2) GlucoseTileFrame.valueSide(size) else (size.heightPx * 1.5f).toInt()
-                    val base = ComplicationRenderer.valueWithArrowBitmap(
-                        side, reading.text, reading.value, reading.rate, isMmol, icon = style == 1,
-                    )
-                    if (style == 2) withIobCob(base, reading.timeMillis) else base
-                }
-                else -> ComplicationRenderer.chartBitmap(
-                    width = size.widthPx,
-                    height = size.heightPx,
-                    isMmol = isMmol,
-                    valueText = reading.text,
-                    value = reading.value,
-                    rate = reading.rate,
-                    timeMillis = reading.timeMillis,
-                    showArrow = true,
-                    showTime = true,
-                    inset = false,
-                ) ?: ComplicationRenderer.valueWithArrowBitmap(
-                    GlucoseTileFrame.valueSide(size), reading.text, reading.value, reading.rate, isMmol,
-                )
-            }
-        }.onFailure { Log.stack(LOG_ID, "render", it) }.getOrNull()
             ?: return Frame()
-        val halo = drawHaloDisc(bitmap)
-        return Frame(halo.toPng(), halo.width, halo.height, reading.timeMillis)
-    }
-
-    /** Halo disc behind the trace: full-size square, dark gradient, lifted glass disc, rim and ring. */
-    private fun drawHaloDisc(base: Bitmap): Bitmap {
-        val side = maxOf(base.width, base.height)
-        val out = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(out)
-        val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = LinearGradient(0f, 0f, 0f, side.toFloat(), intArrayOf(0xFF101B2D.toInt(), 0xFF0B1017.toInt(), 0xFF05080E.toInt()), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
+        val app = Applic.app
+        val now = System.currentTimeMillis()
+        val isMmol = reading.isMmol
+        val targets = bundledFaceTargets(isMmol, null, null)
+        val size = GlucoseTileFrame.chartSize(screenWidthDp, screenHeightDp, density)
+        val historyFrom = now - WELLEN_TILE_RANGE_MS
+        val history = runCatching {
+            NotificationHistorySource.getDisplayHistory(historyFrom, isMmol, reading.sensorId)
+                .filter { it.timestamp in historyFrom..now }
+        }.getOrDefault(emptyList())
+        val locale = app.resources.configuration.locales[0] ?: Locale.getDefault()
+        val stateText = when {
+            reading.value < targets.low -> app.getString(R.string.low_range)
+            reading.value > targets.high -> app.getString(R.string.high_range)
+            else -> app.getString(R.string.in_range)
+        }.uppercase(locale)
+        val minutes = ((now - reading.timeMillis) / 60_000L).coerceAtLeast(0L)
+        val ageText = if (minutes < 1L) {
+            app.getString(R.string.android_auto_just_now)
+        } else {
+            app.getString(R.string.android_auto_minutes_ago, minutes)
         }
-        canvas.drawRect(0f, 0f, side.toFloat(), side.toFloat(), bg)
-        val cx = side / 2f
-        val cy = side / 2f
-        val discR = side * 0.46f
-        val disc = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.FILL
-            shader = RadialGradient(cx - side * 0.04f, cy - side * 0.06f, side * 0.36f, intArrayOf(0xB817345A.toInt(), 0xCC071322.toInt()), null, Shader.TileMode.CLAMP)
-        }
-        canvas.drawCircle(cx, cy, discR, disc)
-        val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.4f; color = 0x26FFFFFF }
-        canvas.drawCircle(cx, cy, discR, rim)
-        val ringR = side * 0.485f
-        val track = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = side * 0.014f; strokeCap = Paint.Cap.ROUND; color = 0xFF132840.toInt() }
-        canvas.drawArc(android.graphics.RectF(cx - ringR, cy - ringR, cx + ringR, cy + ringR), 170f, 260f, false, track)
-        val band = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = side * 0.014f; strokeCap = Paint.Cap.ROUND; color = 0xFF4FD18B.toInt() }
-        canvas.drawArc(android.graphics.RectF(cx - ringR, cy - ringR, cx + ringR, cy + ringR), -30f, 90f, false, band)
-        val contentSize = side * 0.80f
-        val scale = contentSize / maxOf(base.width, base.height)
-        val drawW = base.width * scale
-        val drawH = base.height * scale
-        val src = android.graphics.Rect(0, 0, base.width, base.height)
-        val dst = android.graphics.RectF(cx - drawW / 2f, cy - drawH / 2f, cx + drawW / 2f, cy + drawH / 2f)
-        canvas.drawBitmap(base, src, dst, Paint(Paint.ANTI_ALIAS_FLAG))
-        return out
-    }
-
-    /** Value tile plus the watch's local IOB/COB line; returns the base tile if none exists. */
-    private fun withIobCob(base: Bitmap, readingTimeMillis: Long): Bitmap {
-        val journal = runCatching { WearJournalSync.journal.value }.getOrNull() ?: return base
-        val display = runCatching {
-            WearJournalIobDisplay.activeOnly(journal, System.currentTimeMillis(), Locale.getDefault())
-        }.getOrNull() ?: return base
-        val line = listOfNotNull(
-            display.iob?.let { "IOB $it U" },
-            display.cob?.let { "COB $it g" },
-        ).joinToString(" · ")
-        if (line.isBlank()) return base
-        val width = base.width
-        val extra = (base.height * 0.22f).toInt().coerceAtLeast(1)
-        val result = Bitmap.createBitmap(width, base.height + extra, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(result)
-        canvas.drawBitmap(base, 0f, 0f, null)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = TEXT_COLOR
-            textAlign = Paint.Align.CENTER
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            textSize = extra * 0.70f
-        }
-        canvas.drawText(line, width / 2f, base.height + extra * 0.78f, paint)
-        return result
+        val chartLabel = app.getString(R.string.historyname).uppercase(locale) + " · " +
+            app.getString(R.string.dashboard_range_hours, WELLEN_TILE_RANGE_HOURS)
+        val bitmap = runCatching {
+            wellenTileBitmap(
+                sizePx = size.widthPx,
+                readingText = reading.text,
+                value = reading.value.takeIf { it.isFinite() && it > 0f },
+                rate = reading.rate,
+                isMmol = isMmol,
+                low = targets.low,
+                high = targets.high,
+                lowText = GlucoseFormatter.format(targets.low, isMmol),
+                highText = GlucoseFormatter.format(targets.high, isMmol),
+                stateText = stateText,
+                ageText = ageText,
+                unitText = if (isMmol) "MMOL/L" else "MG/DL",
+                timeInRangePercent = BundledFaceTimeInRange.percent(
+                    reading.sensorId, isMmol, targets.low, targets.high, now,
+                ),
+                batteryPercent = bundledFaceBatteryPercent(app),
+                chartLabel = chartLabel,
+                history = history,
+                nowMillis = now,
+                typeface = app.resources.getFont(R.font.ibm_plex_sans_var),
+            )
+        }.onFailure { Log.stack(LOG_ID, "render", it) }.getOrNull() ?: return Frame()
+        return Frame(bitmap.toPng(), bitmap.width, bitmap.height, reading.timeMillis)
     }
 
     private fun layout(frame: Frame?, density: Float): LayoutElementBuilders.LayoutElement {
