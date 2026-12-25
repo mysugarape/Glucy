@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -42,9 +43,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -74,6 +77,9 @@ import tk.glucodata.R
 import tk.glucodata.UiRefreshBus
 import tk.glucodata.WearJournalSync
 import tk.glucodata.data.journal.WearJournalIobDisplay
+import tk.glucodata.glucosecomplication.WellenDesign
+import tk.glucodata.glucosecomplication.bundledFaceTargets
+import tk.glucodata.glucosecomplication.wellenPaletteFor
 import tk.glucodata.sensorReadingAge
 import tk.glucodata.ui.CockpitListItem
 import tk.glucodata.ui.WearGlucoseStore
@@ -84,12 +90,8 @@ import tk.glucodata.ui.theme.PlexDataCondensed
 
 private const val TICK_MS = 30_000L
 
-// Cockpit HUD surfaces (see docs/wear-main-screen-hud.md).
+// Wellen glass surface for the empty and sensor cards (see docs/wear-wellen-tile-main.md).
 private val HudHeroTop = Color(0xFF1A2638)
-private val HudCardTop = Color(0xFF0C1522)
-private val HudCardBottom = Color(0xFF070D16)
-private val HudGroundTop = Color(0xFF101B2D)
-private val HudGroundBottom = Color(0xFF05080E)
 
 // Resolved for the selection's primary, not for whatever native calls current:
 // with two sensors syncing the latter changed with every chunk.
@@ -225,15 +227,6 @@ fun MainScreen(
     val peerReadings = remember(storeSnapshot, isMmol, now / TICK_MS) {
         peerReadings(storeSnapshot.peers, isMmol, now)
     }
-    // One glow behind the hero, tinted by the state that is actually shown.
-    val glowColor = remember(storeSnapshot, newestReading, isMmol, viewMode) {
-        if (newestReading == null) Cockpit.Primary
-        else if (tk.glucodata.ui.WearGlucoseColors.valueRangeColorsEnabled())
-            tk.glucodata.ui.WearGlucoseColors.valueColor(
-                primaryLaneValue(newestReading, viewMode), isMmol, Cockpit.Primary,
-            )
-        else Cockpit.Primary
-    }
 
     val journal by WearJournalSync.journal.collectAsState()
     val journalSettings = remember(deltaContext) { WearJournalChartSettings(deltaContext) }
@@ -255,7 +248,7 @@ fun MainScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .drawBehind { hudBackdrop(glowColor) },
+                .drawBehind { hudBackdrop() },
         ) {
             ScalingLazyColumn(
                 modifier = Modifier
@@ -274,12 +267,11 @@ fun MainScreen(
                     )
                     Column(Modifier.padding(horizontal = 2.dp)) {
                         if (newestReading != null && status.isFresh) {
-                            HudHeroDial(
+                            WellenHeroDial(
                                 point = newestReading,
                                 isMmol = isMmol,
                                 viewMode = viewMode,
                                 stale = status.isStale,
-                                sensorId = storeSnapshot.sensorId,
                                 velocity = velocities[newestReading.timestamp] ?: 0f,
                                 deltaText = if (showDelta) deltaText else "",
                                 ageText = sensorReadingAge(now, newestReading.timestamp).format(deltaContext),
@@ -378,26 +370,32 @@ fun MainScreen(
     }
 }
 
-/** Ground gradient, one state-tinted glow behind the hero and a faint dot raster. */
-private fun DrawScope.hudBackdrop(glow: Color) {
+/** Wellen Amber ground: night-blue field, blue halo, dot raster and wave lines. */
+private fun DrawScope.hudBackdrop() {
     drawRect(
-        brush = Brush.verticalGradient(
-            listOf(HudGroundTop, Cockpit.Background, HudGroundBottom),
+        brush = Brush.radialGradient(
+            colorStops = arrayOf(
+                0f to Color(WellenDesign.FIELD_TOP),
+                0.42f to Color(WellenDesign.FIELD_MID),
+                1f to Color(WellenDesign.FIELD_DEEP),
+            ),
+            center = Offset(size.width * 0.36f, size.height * 0.12f),
+            radius = maxOf(size.width, size.height) * 1.15f,
         ),
     )
-    val center = Offset(size.width / 2f, size.height * 0.32f)
-    val radius = size.width * 0.95f
+    val heroCenter = Offset(size.width / 2f, size.height * 0.27f)
+    val haloRadius = size.width * 0.9f
     drawCircle(
         brush = Brush.radialGradient(
-            colors = listOf(glow.copy(alpha = 0.22f), Color.Transparent),
-            center = center,
-            radius = radius,
+            colors = listOf(Color(0x2E3B8CD4), Color.Transparent),
+            center = heroCenter,
+            radius = haloRadius,
         ),
-        radius = radius,
-        center = center,
+        radius = haloRadius,
+        center = heroCenter,
     )
-    val step = 16.dp.toPx()
-    val dot = Color.White.copy(alpha = 0.04f)
+    val step = 15.dp.toPx()
+    val dot = Color(0xFFA9D2FF).copy(alpha = 0.10f)
     val dotRadius = 0.9.dp.toPx()
     var y = step / 2f
     while (y < size.height) {
@@ -408,6 +406,64 @@ private fun DrawScope.hudBackdrop(glow: Color) {
         }
         y += step
     }
+    val wave = Path().apply {
+        moveTo(0f, size.height * 0.52f)
+        cubicTo(size.width * 0.22f, size.height * 0.49f, size.width * 0.32f, size.height * 0.50f, size.width * 0.48f, size.height * 0.535f)
+        cubicTo(size.width * 0.66f, size.height * 0.57f, size.width * 0.78f, size.height * 0.565f, size.width, size.height * 0.515f)
+    }
+    drawPath(
+        path = wave,
+        brush = Brush.horizontalGradient(
+            listOf(Color(0x008FC7FF), Color(0x2E8FC7FF), Color(0x008FC7FF)),
+            startX = 0f,
+            endX = size.width,
+        ),
+        style = Stroke(1.6.dp.toPx()),
+    )
+    val wave2 = Path().apply {
+        moveTo(0f, size.height * 0.80f)
+        cubicTo(size.width * 0.24f, size.height * 0.77f, size.width * 0.36f, size.height * 0.79f, size.width * 0.52f, size.height * 0.815f)
+        cubicTo(size.width * 0.68f, size.height * 0.84f, size.width * 0.82f, size.height * 0.835f, size.width, size.height * 0.805f)
+    }
+    drawPath(
+        path = wave2,
+        color = Color(0xFF8FC7FF).copy(alpha = 0.09f),
+        style = Stroke(1.2.dp.toPx()),
+    )
+}
+
+/** Sweep stops of the Wellen ring in Compose colours, rotated to the arc start at draw time. */
+private fun wellenSweepStops(): Array<Pair<Float, Color>> {
+    val colors = ArrayList<Int>()
+    val positions = ArrayList<Float>()
+    colors += WellenDesign.ringStops.first().second
+    positions += 0f
+    for ((k, color) in WellenDesign.ringStops) {
+        val position = ((k + 0.23f) / 1.88f).coerceIn(0f, 1f) * (WellenDesign.ARC_SWEEP / 360f)
+        if (positions.last() == position) {
+            colors[colors.lastIndex] = color
+        } else {
+            colors += color
+            positions += position
+        }
+    }
+    colors += WellenDesign.ringStops.last().second
+    positions += 1f
+    return Array(positions.size) { index -> positions[index] to Color(colors[index]) }
+}
+
+/** Alpha of the dial's quiet dot raster at a radius in 450 px design units. */
+private fun wellenDotFade(radius: Float): Float {
+    val stops = floatArrayOf(0f, 0.45f, 0.66f, 0.86f, 1f)
+    val alphas = floatArrayOf(0.30f, 0.42f, 0.95f, 0.92f, 0.22f)
+    val t = (radius / 225f).coerceIn(0f, 1f)
+    for (i in 1 until stops.size) {
+        if (t <= stops[i]) {
+            val u = (t - stops[i - 1]) / (stops[i] - stops[i - 1])
+            return alphas[i - 1] + (alphas[i] - alphas[i - 1]) * u
+        }
+    }
+    return alphas.last()
 }
 
 /**
@@ -426,18 +482,16 @@ private fun Modifier.hudGlass(shape: RoundedCornerShape, top: Color, bottom: Col
         )
 
 /**
- * Hero dial: the current value sits in the middle of a circular target gauge.
- * The green arc is the target range, the tick marks are its limits, and the
- * glowing dot is the current value. The round glass body replaces the old
- * rectangular hero card; tapping the value still calibrates.
+ * Wellen Amber hero: the same night-blue field, dot raster, spectrum ring,
+ * Reiter marker, state pill, reading, trend arrow, unit, age pill and limit
+ * labels the watch face draws. Tapping the value still calibrates.
  */
 @Composable
-private fun HudHeroDial(
+private fun WellenHeroDial(
     point: GlucosePoint,
     isMmol: Boolean,
     viewMode: Int,
     stale: Boolean,
-    sensorId: String?,
     velocity: Float,
     deltaText: String,
     ageText: String,
@@ -447,14 +501,6 @@ private fun HudHeroDial(
     val primaryValue = remember(point.value, point.rawValue, viewMode) {
         primaryLaneValue(point, viewMode)
     }
-    val neutral = MaterialTheme.colorScheme.onSurface
-    val identity = Color(tk.glucodata.SensorVisuals.primaryValueColor(
-        neutral.toArgb(), sensorId, tk.glucodata.ui.WearSensorSelection.selected(),
-    ))
-    val valueColor = if (stale) MaterialTheme.colorScheme.onSurfaceVariant else
-        if (tk.glucodata.ui.WearGlucoseColors.valueRangeColorsEnabled())
-            tk.glucodata.ui.WearGlucoseColors.valueColor(primaryValue, isMmol, neutral)
-        else identity
     val dvs = remember(point.timestamp, point.value, point.rawValue, viewMode, isMmol) {
         tk.glucodata.ui.DisplayValueResolver.resolve(
             autoValue = point.value,
@@ -463,181 +509,287 @@ private fun HudHeroDial(
             isMmol = isMmol,
         )
     }
-    val low = remember { runCatching { Natives.targetlow() }.getOrDefault(Float.NaN) }
-    val high = remember { runCatching { Natives.targethigh() }.getOrDefault(Float.NaN) }
-    val hasTarget = low.isFinite() && high.isFinite() && high > low
+    val targets = remember(isMmol) {
+        val low = runCatching { Natives.targetlow() }.getOrDefault(Float.NaN)
+        val high = runCatching { Natives.targethigh() }.getOrDefault(Float.NaN)
+        bundledFaceTargets(isMmol, low, high)
+    }
+    val low = targets.low
+    val high = targets.high
+    val value = primaryValue.takeIf { it.isFinite() && it > 0f }
+    val palette = remember(stale, value, low, high) {
+        wellenPaletteFor(reading = !stale, value = value, low = low, high = high)
+    }
     val stateLabel = when {
-        !hasTarget -> ""
-        primaryValue > high -> stringResource(R.string.high_range)
-        primaryValue < low -> stringResource(R.string.low_range)
+        stale || value == null -> ""
+        value > high -> stringResource(R.string.high_range)
+        value < low -> stringResource(R.string.low_range)
         else -> stringResource(R.string.in_range)
     }
     val secondLane = dvs.secondaryStr ?: dvs.tertiaryStr
+    val paletteFill = Color(palette.pillFill)
+    val paletteStroke = Color(palette.pillStroke)
+    val paletteDot = Color(palette.pillDot)
+    val paletteInk = Color(palette.pillInk)
+    val paletteArrow = Color(palette.arrow)
+    val unitText = if (isMmol) "MMOL/L" else "MG/DL"
 
     Box(
         modifier = modifier.fillMaxWidth().height(224.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Canvas(Modifier.size(222.dp)) {
-            val c = center
-            val outer = size.minDimension / 2f
-            // One state-tinted halo behind the glass body.
+        Box(modifier = Modifier.size(224.dp), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val s = size.minDimension / WellenDesign.FIELD
+            val c = Offset(WellenDesign.CENTER_X * s, WellenDesign.CENTER_Y * s)
+
+            // Night-blue field, halo and core glow from the Wellen backdrop.
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(valueColor.copy(alpha = 0.26f), Color.Transparent),
-                    center = c,
-                    radius = outer * 1.06f,
+                    colorStops = arrayOf(
+                        0f to Color(WellenDesign.FIELD_TOP),
+                        0.42f to Color(WellenDesign.FIELD_MID),
+                        1f to Color(WellenDesign.FIELD_DEEP),
+                    ),
+                    center = Offset(153f * s, 90f * s),
+                    radius = 430f * s,
                 ),
-                radius = outer * 1.06f,
-                center = c,
+                radius = 225f * s,
+                center = Offset(225f * s, 225f * s),
             )
-            val bodyR = outer * 0.95f
             drawCircle(
-                brush = Brush.verticalGradient(
-                    listOf(HudHeroTop, HudCardTop, HudCardBottom),
-                    startY = 0f,
-                    endY = size.height,
+                brush = Brush.radialGradient(
+                    colorStops = arrayOf(
+                        0f to Color(0x002B6DA8),
+                        0.40f to Color(0x002B6DA8),
+                        0.76f to Color(0x2B3B8CD4),
+                        1f to Color(0x0003060C),
+                    ),
+                    center = Offset(225f * s, 216f * s),
+                    radius = 225f * s,
                 ),
-                radius = bodyR,
-                center = c,
+                radius = 225f * s,
+                center = Offset(225f * s, 216f * s),
             )
             drawCircle(
-                color = Color.White.copy(alpha = 0.17f),
-                radius = bodyR,
-                center = c,
-                style = Stroke(1.dp.toPx(), cap = StrokeCap.Round),
+                brush = Brush.radialGradient(
+                    colorStops = arrayOf(
+                        0f to Color(0x4D2C6FAE),
+                        0.55f to Color(0x1A1B4878),
+                        1f to Color(0x000A1A2E),
+                    ),
+                    center = Offset(225f * s, 235f * s),
+                    radius = 195f * s,
+                ),
+                radius = 195f * s,
+                center = Offset(225f * s, 235f * s),
             )
             drawCircle(
-                color = Color.White.copy(alpha = 0.055f),
-                radius = bodyR * 0.88f,
+                color = Color(WellenDesign.CHROME).copy(alpha = 14f / 255f),
+                radius = 204f * s,
                 center = c,
-                style = Stroke(1.dp.toPx(), cap = StrokeCap.Round),
+                style = Stroke(1f * s),
             )
-            // Minute ticks around the dial — instrument feel, fills the bezel.
-            for (i in 0..59) {
-                val a = Math.toRadians((i * 6f - 90f).toDouble())
-                val big = i % 5 == 0
-                val r0 = outer * (if (big) 0.965f else 0.978f)
-                val r1 = outer * 0.985f
-                drawLine(
-                    color = Color.White.copy(alpha = if (big) 0.28f else 0.13f),
-                    start = Offset(c.x + r0 * kotlin.math.cos(a).toFloat(), c.y + r0 * kotlin.math.sin(a).toFloat()),
-                    end = Offset(c.x + r1 * kotlin.math.cos(a).toFloat(), c.y + r1 * kotlin.math.sin(a).toFloat()),
-                    strokeWidth = (if (big) 1.6f else 1f).dp.toPx(),
-                    cap = StrokeCap.Round,
-                )
+
+            // Quiet dot raster: twenty rings, odd rings offset by half a step.
+            val dotColor = Color(0xFFA9D2FF)
+            for (ring in 0 until 20) {
+                val radius = 15f + 10.5f * ring
+                val count = maxOf(10, (2.0 * Math.PI * radius / 9.42).roundToInt())
+                val offset = if (ring % 2 == 0) 0f else 180f / count
+                val alpha = 0.40f * wellenDotFade(radius)
+                for (i in 0 until count) {
+                    val a = Math.toRadians((offset + i * 360f / count).toDouble())
+                    val x = c.x + radius * s * kotlin.math.cos(a).toFloat()
+                    val y = c.y + radius * s * kotlin.math.sin(a).toFloat()
+                    drawCircle(dotColor.copy(alpha = alpha), radius = 0.95f * s, center = Offset(x, y))
+                }
             }
-            val ringR = outer * 0.86f
-            val stroke = 7.dp.toPx()
-            val startAngle = 135f
-            val sweepAngle = 270f
+
+            // Faceted ring: dark channel, spectrum sweep gradient with soft glow, hairlines.
+            val ringR = WellenDesign.RING_RADIUS * s
             val arcTopLeft = Offset(c.x - ringR, c.y - ringR)
             val arcSize = Size(ringR * 2f, ringR * 2f)
             drawArc(
-                color = Cockpit.SurfaceHigh,
-                startAngle = startAngle,
-                sweepAngle = sweepAngle,
+                color = Color(0xFF081525).copy(alpha = 235f / 255f),
+                startAngle = WellenDesign.ARC_START,
+                sweepAngle = WellenDesign.ARC_SWEEP,
                 useCenter = false,
                 topLeft = arcTopLeft,
                 size = arcSize,
-                style = Stroke(stroke, cap = StrokeCap.Round),
+                style = Stroke(27f * s, cap = StrokeCap.Round),
             )
-            if (hasTarget) {
-                val span = high - low
-                val scaleMin = low - span * 0.45f
-                val scaleMax = high + span * 0.55f
-                val total = (scaleMax - scaleMin).takeIf { it > 0f } ?: 1f
-                fun fraction(v: Float): Float = ((v - scaleMin) / total).coerceIn(0f, 1f)
-                val lowF = fraction(low)
-                val highF = fraction(high)
-                val valueF = fraction(primaryValue)
-                val targetStart = startAngle + sweepAngle * lowF
-                val targetSweep = sweepAngle * (highF - lowF)
-                // Soft green bloom, then the crisp target band.
+            val sweep = Brush.sweepGradient(*wellenSweepStops(), center = c)
+            rotate(degrees = WellenDesign.ARC_START, pivot = c) {
                 drawArc(
-                    color = Cockpit.InRange.copy(alpha = 0.30f),
-                    startAngle = targetStart,
-                    sweepAngle = targetSweep,
+                    brush = sweep,
+                    startAngle = 0f,
+                    sweepAngle = WellenDesign.ARC_SWEEP,
                     useCenter = false,
                     topLeft = arcTopLeft,
                     size = arcSize,
-                    style = Stroke(stroke * 1.75f, cap = StrokeCap.Round),
+                    alpha = 0.34f,
+                    style = Stroke(24f * s, cap = StrokeCap.Round),
                 )
                 drawArc(
-                    color = Cockpit.InRange,
-                    startAngle = targetStart,
-                    sweepAngle = targetSweep,
+                    brush = sweep,
+                    startAngle = 0f,
+                    sweepAngle = WellenDesign.ARC_SWEEP,
                     useCenter = false,
                     topLeft = arcTopLeft,
                     size = arcSize,
-                    style = Stroke(stroke, cap = StrokeCap.Round),
+                    style = Stroke(17f * s, cap = StrokeCap.Round),
                 )
-                fun polar(angleDeg: Float, radius: Float): Offset {
-                    val rad = Math.toRadians(angleDeg.toDouble())
-                    return Offset(
-                        c.x + radius * kotlin.math.cos(rad).toFloat(),
-                        c.y + radius * kotlin.math.sin(rad).toFloat(),
-                    )
-                }
-                fun limitTick(angleDeg: Float) {
+            }
+            fun hairline(radius: Float, color: Int, alpha: Float) {
+                val r = radius * s
+                drawArc(
+                    color = Color(color).copy(alpha = alpha),
+                    startAngle = WellenDesign.ARC_START,
+                    sweepAngle = WellenDesign.ARC_SWEEP,
+                    useCenter = false,
+                    topLeft = Offset(c.x - r, c.y - r),
+                    size = Size(r * 2f, r * 2f),
+                    style = Stroke(1.1f * s, cap = StrokeCap.Round),
+                )
+            }
+            hairline(188.1f, 0xFF9FCBF2.toInt(), 77f / 255f)
+            hairline(171.9f, WellenDesign.CHROME, 36f / 255f)
+
+            fun polar(angle: Float, radius: Float): Offset {
+                val rad = Math.toRadians(angle.toDouble())
+                return Offset(
+                    c.x + radius * s * kotlin.math.cos(rad).toFloat(),
+                    c.y + radius * s * kotlin.math.sin(rad).toFloat(),
+                )
+            }
+            val minorTick = Color(0xFFCFE6FB).copy(alpha = 82f / 255f)
+            val majorTick = Color(0xFFE3F2FF).copy(alpha = 158f / 255f)
+            var tickAngle = 160
+            while (tickAngle <= 380) {
+                if (tickAngle != 240) {
+                    val major = tickAngle % 30 == 0
                     drawLine(
-                        color = Color.White.copy(alpha = 0.58f),
-                        start = polar(angleDeg, ringR - stroke * 1.2f),
-                        end = polar(angleDeg, ringR + stroke * 1.2f),
-                        strokeWidth = 1.4.dp.toPx(),
+                        color = if (major) majorTick else minorTick,
+                        start = polar(tickAngle.toFloat(), if (major) 190.5f else 191.5f),
+                        end = polar(tickAngle.toFloat(), if (major) 197.2f else 195.2f),
+                        strokeWidth = (if (major) 1.6f else 1.1f) * s,
                         cap = StrokeCap.Round,
                     )
                 }
-                limitTick(targetStart)
-                limitTick(targetStart + targetSweep)
-                val marker = polar(startAngle + sweepAngle * valueF, ringR)
-                drawCircle(color = valueColor.copy(alpha = 0.28f), radius = 10.dp.toPx(), center = marker)
-                drawCircle(color = valueColor, radius = 5.8.dp.toPx(), center = marker)
-                drawCircle(color = Color.White, radius = 2.2.dp.toPx(), center = marker)
+                tickAngle += 10
             }
+            val targetTick = Color(0xFFF4FBFF).copy(alpha = 217f / 255f)
+            listOf(low, high).forEach { limit ->
+                drawLine(
+                    color = targetTick,
+                    start = polar(WellenDesign.angle(limit, low, high), 171.8f),
+                    end = polar(WellenDesign.angle(limit, low, high), 189.8f),
+                    strokeWidth = 2.2f * s,
+                    cap = StrokeCap.Round,
+                )
+            }
+
+            // Reiter marker: glowing capsule with rim and bright core on the ring band.
+            if (value != null && !stale) {
+                val markerAngle = WellenDesign.angle(value, low, high)
+                val markerStart = markerAngle - WellenDesign.MARKER_HALF_SWEEP
+                val markerSweep = WellenDesign.MARKER_HALF_SWEEP * 2f
+                drawArc(
+                    color = Color(palette.glow).copy(alpha = 107f / 255f),
+                    startAngle = markerStart,
+                    sweepAngle = markerSweep,
+                    useCenter = false,
+                    topLeft = arcTopLeft,
+                    size = arcSize,
+                    style = Stroke(WellenDesign.MARKER_GLOW_WIDTH * s, cap = StrokeCap.Round),
+                )
+                drawArc(
+                    color = Color(palette.capsule),
+                    startAngle = markerStart,
+                    sweepAngle = markerSweep,
+                    useCenter = false,
+                    topLeft = arcTopLeft,
+                    size = arcSize,
+                    style = Stroke(WellenDesign.MARKER_CAPSULE_WIDTH * s, cap = StrokeCap.Round),
+                )
+                drawArc(
+                    color = Color(palette.core),
+                    startAngle = markerStart,
+                    sweepAngle = markerSweep,
+                    useCenter = false,
+                    topLeft = arcTopLeft,
+                    size = arcSize,
+                    style = Stroke(WellenDesign.MARKER_CORE_WIDTH * s, cap = StrokeCap.Round),
+                )
+            }
+
+            // Wave glow lines of the Wellen backdrop.
+            val wave = Path().apply {
+                moveTo(74f * s, 299f * s)
+                cubicTo(128f * s, 283f * s, 160f * s, 286f * s, 225f * s, 299f * s)
+                cubicTo(290f * s, 312f * s, 322f * s, 312f * s, 376f * s, 296f * s)
+            }
+            drawPath(
+                path = wave,
+                brush = Brush.horizontalGradient(
+                    listOf(Color(0x008FC7FF), Color(0x388FC7FF), Color(0x008FC7FF)),
+                    startX = 74f * s,
+                    endX = 376f * s,
+                ),
+                style = Stroke(2f * s),
+            )
+            val wave2 = Path().apply {
+                moveTo(96f * s, 315f * s)
+                cubicTo(148f * s, 301f * s, 178f * s, 303f * s, 225f * s, 313f * s)
+                cubicTo(272f * s, 323f * s, 302f * s, 322f * s, 354f * s, 311f * s)
+            }
+            drawPath(
+                path = wave2,
+                color = Color(WellenDesign.CHROME).copy(alpha = 23f / 255f),
+                style = Stroke(1.4f * s),
+            )
+            val wave3 = Path().apply {
+                moveTo(132f * s, 86f * s)
+                cubicTo(162f * s, 100f * s, 190f * s, 101f * s, 225f * s, 88f * s)
+                cubicTo(260f * s, 75f * s, 288f * s, 76f * s, 318f * s, 90f * s)
+            }
+            drawPath(
+                path = wave3,
+                color = Color(WellenDesign.CHROME).copy(alpha = 18f / 255f),
+                style = Stroke(1.4f * s),
+            )
         }
 
-        // Content stays inside the inner disc of the dial.
+        // Readout, pill, unit and age sit inside the ring like on the watch face.
         Column(
-            modifier = Modifier.width(168.dp).padding(top = 2.dp),
+            modifier = Modifier.width(196.dp).offset(y = (-10).dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (stateLabel.isNotEmpty()) {
-                    Row(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(valueColor.copy(alpha = 0.15f))
-                            .padding(horizontal = 6.dp, vertical = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(
-                            Modifier.size(4.dp).clip(CircleShape).background(valueColor),
-                        )
-                        Text(
-                            text = stateLabel.uppercase(),
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 7.5.sp,
-                                lineHeight = 8.sp,
-                                letterSpacing = 0.8.sp,
-                                fontWeight = FontWeight.SemiBold,
-                            ),
-                            color = valueColor,
-                            maxLines = 1,
-                            modifier = Modifier.padding(start = 3.dp),
-                        )
-                    }
+            if (stateLabel.isNotEmpty()) {
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(paletteFill)
+                        .border(1.dp, paletteStroke, RoundedCornerShape(999.dp))
+                        .padding(horizontal = 9.dp, vertical = 3.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.size(5.dp).clip(CircleShape).background(paletteDot))
+                    Text(
+                        text = stateLabel.uppercase(),
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontSize = 9.sp,
+                            lineHeight = 10.sp,
+                            letterSpacing = 0.9.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                        color = paletteInk,
+                        maxLines = 1,
+                        modifier = Modifier.padding(start = 5.dp),
+                    )
                 }
-                Spacer(Modifier.weight(1f))
-                Text(
-                    text = ageText,
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.5.sp, lineHeight = 9.sp),
-                    color = Cockpit.TextMuted,
-                    maxLines = 1,
-                )
+                Spacer(Modifier.height(2.dp))
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -648,16 +800,16 @@ private fun HudHeroDial(
                         .padding(horizontal = 2.dp),
                     fontFamily = PlexDataCondensed,
                     fontWeight = FontWeight.Bold,
-                    fontSize = if (secondLane != null) 50.sp else 64.sp,
-                    lineHeight = if (secondLane != null) 54.sp else 68.sp,
-                    color = valueColor,
+                    fontSize = if (secondLane != null) 46.sp else 58.sp,
+                    lineHeight = if (secondLane != null) 50.sp else 62.sp,
+                    color = if (stale) Color(WellenDesign.DIM) else Color(WellenDesign.INK),
                     maxLines = 1,
                 )
                 TrendArrowCanvas(
                     velocity = velocity,
                     pulseKey = point.timestamp,
-                    modifier = Modifier.size(29.dp),
-                    color = valueColor,
+                    modifier = Modifier.size(28.dp),
+                    color = paletteArrow,
                 )
             }
             if (deltaText.isNotEmpty() || secondLane != null) {
@@ -666,20 +818,21 @@ private fun HudHeroDial(
                         Row(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(999.dp))
-                                .background(Cockpit.PrimaryContainer.copy(alpha = 0.55f))
+                                .background(Color(WellenDesign.PILL_SURFACE).copy(alpha = 0.72f))
+                                .border(1.dp, Color(WellenDesign.CHROME).copy(alpha = 0.26f), RoundedCornerShape(999.dp))
                                 .padding(horizontal = 7.dp, vertical = 2.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
                                 text = "Δ",
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold, fontSize = 8.sp),
-                                color = Cockpit.Primary,
+                                color = Color(WellenDesign.CHROME),
                                 maxLines = 1,
                             )
                             Text(
                                 text = deltaText,
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold, fontSize = 8.5.sp),
-                                color = Cockpit.TextPrimary,
+                                color = Color(WellenDesign.AGE_INK),
                                 maxLines = 1,
                                 modifier = Modifier.padding(start = 2.dp),
                             )
@@ -689,49 +842,62 @@ private fun HudHeroDial(
                         Text(
                             text = secondLane,
                             style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
-                            color = Cockpit.TextSecondary,
+                            color = Color(WellenDesign.LABEL),
                             maxLines = 1,
                             modifier = Modifier.padding(start = if (deltaText.isNotEmpty()) 5.dp else 0.dp),
                         )
                     }
                 }
             }
-        }
-
-        if (hasTarget) {
-            Row(
-                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp).width(166.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = formatWearGlucose(low, isMmol),
-                    fontFamily = PlexDataCondensed,
-                    fontWeight = FontWeight.Medium,
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = unitText,
+                style = MaterialTheme.typography.labelSmall.copy(
                     fontSize = 9.sp,
-                    color = Cockpit.TextSecondary,
-                    maxLines = 1,
-                )
-                Spacer(Modifier.weight(1f))
-                Text(
-                    text = stringResource(R.string.target_short_title).uppercase(),
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontSize = 7.sp,
-                        lineHeight = 8.sp,
-                        letterSpacing = 1.2.sp,
-                    ),
-                    color = Cockpit.TextMuted,
-                    maxLines = 1,
-                )
-                Spacer(Modifier.weight(1f))
-                Text(
-                    text = formatWearGlucose(high, isMmol),
-                    fontFamily = PlexDataCondensed,
+                    lineHeight = 10.sp,
+                    letterSpacing = 1.4.sp,
                     fontWeight = FontWeight.Medium,
-                    fontSize = 9.sp,
-                    color = Cockpit.TextSecondary,
+                ),
+                color = Color(WellenDesign.UNIT_INK),
+                maxLines = 1,
+            )
+            if (ageText.isNotEmpty()) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = ageText,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(Color(WellenDesign.PILL_SURFACE))
+                        .border(1.dp, Color(WellenDesign.CHROME).copy(alpha = 0.30f), RoundedCornerShape(999.dp))
+                        .padding(horizontal = 10.dp, vertical = 3.dp),
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, lineHeight = 10.sp),
+                    color = Color(WellenDesign.AGE_INK),
                     maxLines = 1,
                 )
             }
+        }
+
+        // Target limit labels beside the ring.
+        Text(
+            text = formatWearGlucose(low, isMmol),
+            modifier = Modifier.align(Alignment.TopStart).offset(x = 19.dp, y = 112.dp).width(36.dp),
+            fontFamily = PlexDataCondensed,
+            fontWeight = FontWeight.Medium,
+            fontSize = 10.sp,
+            color = Color(WellenDesign.LIMIT_INK),
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+        )
+        Text(
+            text = formatWearGlucose(high, isMmol),
+            modifier = Modifier.align(Alignment.TopStart).offset(x = 147.dp, y = 37.dp).width(36.dp),
+            fontFamily = PlexDataCondensed,
+            fontWeight = FontWeight.Medium,
+            fontSize = 10.sp,
+            color = Color(WellenDesign.LIMIT_INK),
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+        )
         }
     }
 }
@@ -749,29 +915,23 @@ private fun HudChartCard(
     onCalibrateReading: (GlucosePoint) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(topStart = 38.dp, topEnd = 38.dp, bottomStart = 56.dp, bottomEnd = 56.dp)
+    val shape = RoundedCornerShape(22.dp)
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(118.dp)
+            .height(120.dp)
+            .clip(shape)
+            .background(Brush.verticalGradient(listOf(Color(0xE6143253), Color(0xF2081727))))
+            .border(1.dp, Color(WellenDesign.CHROME).copy(alpha = 0.24f), shape)
             .drawBehind {
-                drawRoundRect(
-                    color = Color(0xFF8FC7FF).copy(alpha = 0.14f),
-                    topLeft = Offset(-3.dp.toPx(), -3.dp.toPx()),
-                    size = Size(size.width + 6.dp.toPx(), size.height + 6.dp.toPx()),
-                    cornerRadius = CornerRadius(44.dp.toPx(), 44.dp.toPx()),
-                    style = Stroke(1.dp.toPx()),
-                )
-                drawRoundRect(
-                    color = Color.Black.copy(alpha = 0.45f),
-                    topLeft = Offset(0.dp.toPx(), 6.dp.toPx()),
-                    size = size,
-                    cornerRadius = CornerRadius(48.dp.toPx(), 48.dp.toPx()),
-                    style = Stroke(6.dp.toPx()),
+                drawLine(
+                    color = Color(WellenDesign.GLASS_EDGE).copy(alpha = 0.16f),
+                    start = Offset(24.dp.toPx(), 8.dp.toPx()),
+                    end = Offset(size.width - 24.dp.toPx(), 8.dp.toPx()),
+                    strokeWidth = 1.dp.toPx(),
                 )
             }
-            .hudGlass(shape, HudCardTop, HudCardBottom)
-            .padding(horizontal = 8.dp, vertical = 4.dp),
+            .padding(horizontal = 6.dp, vertical = 4.dp),
     ) {
         InteractiveWearChartPanel(
             initialRangeIndex = DEFAULT_DASHBOARD_RANGE_INDEX,
@@ -782,6 +942,7 @@ private fun HudChartCard(
             onGestureOwnership = onGestureOwnership,
             onSelectedReadingClick = onCalibrateReading,
             headlineTopPadding = 8.dp,
+            wellen = true,
             modifier = Modifier.fillMaxSize(),
         )
     }
@@ -1013,6 +1174,7 @@ private fun SensorRing(
         )
     }
 }
+
 
 /** No fresh reading: one glass card with the same state text as before. */
 @Composable
