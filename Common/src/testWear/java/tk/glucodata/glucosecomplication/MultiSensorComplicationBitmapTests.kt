@@ -103,8 +103,8 @@ class MultiSensorComplicationBitmapTests {
         )
         assertEquals(BUNDLED_FACE_DIAL_SIZE, image.width)
         assertEquals(BUNDLED_FACE_DIAL_SIZE, image.height)
-        // Wellen paints its own opaque night-blue field, corners included.
-        assertEquals(255, android.graphics.Color.alpha(image.getPixel(0, 0)))
+        // The round night-blue field is opaque inside the display circle.
+        assertEquals(255, android.graphics.Color.alpha(image.getPixel(8, 225)))
         // Wave backdrop, ring, Reiter marker, state pill, value and glass tile draw.
         var ink = 0
         for (y in 0 until image.height) for (x in 0 until image.width) {
@@ -250,4 +250,3 @@ class MultiSensorComplicationBitmapTests {
         assertFalse("reading ink must be visible", bounds.isEmpty)
     }
 }
-
