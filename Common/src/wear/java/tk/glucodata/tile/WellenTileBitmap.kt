@@ -442,7 +442,7 @@ private fun drawWellenChart(
         }
         canvas.drawPath(area, Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.FILL
-            shader = LinearGradient(0f, top, 0f, bottom,
+            this.shader = LinearGradient(0f, top, 0f, bottom,
                 intArrayOf(withAlpha(latestColor, 0x59), withAlpha(latestColor, 0x1F), 0x00000000),
                 floatArrayOf(0f, 0.62f, 1f), Shader.TileMode.CLAMP)
         })
@@ -457,7 +457,7 @@ private fun drawWellenChart(
         val dotY = ys.last()
         canvas.drawCircle(dotX, dotY, 9.5f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.FILL
-            shader = RadialGradient(dotX, dotY, 9.5f,
+            this.shader = RadialGradient(dotX, dotY, 9.5f,
                 intArrayOf(withAlpha(latestColor, 0x8C), withAlpha(latestColor, 0x00)),
                 floatArrayOf(0f, 1f), Shader.TileMode.CLAMP)
         })
@@ -485,7 +485,7 @@ private fun drawWellenChart(
             val dotX = if (points.size == 1) x(points.first().timestamp) else right - 2f
             canvas.drawCircle(dotX, dotY, 7.5f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.FILL
-                shader = RadialGradient(dotX, dotY, 7.5f,
+                this.shader = RadialGradient(dotX, dotY, 7.5f,
                     intArrayOf(withAlpha(latestColor, 0x70), withAlpha(latestColor, 0x00)),
                     floatArrayOf(0f, 1f), Shader.TileMode.CLAMP)
             })
