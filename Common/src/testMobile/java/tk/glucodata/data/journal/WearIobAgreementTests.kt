@@ -370,7 +370,8 @@ class WearIobAgreementTests {
         // An old phone's payload: the encoder minus the absorption section. A number built from the
         // entries that do have minutes would disagree with the phone, so COB is withheld.
         val full = WearJournalBridge.encode(listOf(carb(40f, durationMinutes = 90)), emptyList(), carbAbsorptionGramsPerHourAt = { rateGramsPerHour })
-        val oldPhone = full.copyOf(full.size - 4) // drops u16 count + one u16 minutes
+        // Stop after the identity block: an older phone sends neither absorption nor later sections.
+        val oldPhone = full.copyOf(full.size - 10)
         val journal = WearJournalSync.decode(oldPhone)
         assertEquals(1, journal.entries.size)
         assertNull(journal.entries.single().absorptionMinutes)

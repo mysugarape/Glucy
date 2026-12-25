@@ -1238,6 +1238,12 @@ class Libre3ReviewNatives {
 class Libre3PublicationShadow {
     companion object {
         @JvmStatic @Implementation
-        fun processExternalCurrentReading(sensor: String, lanes: LiveReadingLanes, rate: Float, time: Long, gen: Int, start: Long) {}
+        fun processExternalCurrentReading(sensor: String, lanes: LiveReadingLanes, rate: Float, time: Long, gen: Int, start: Long) {
+            // Keep the production Health Connect export without notification/alarm publication.
+            val export = SuperGattCallback::class.java.getDeclaredMethod(
+                "exportExternalReadingToHealthConnect", String::class.java
+            ).apply { isAccessible = true }
+            export.invoke(null, sensor)
+        }
     }
 }
