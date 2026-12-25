@@ -278,7 +278,7 @@ internal fun bundledFaceHaloBitmap(
         valuePaint.textSize *= maxTextWidth / measured
         measured = valuePaint.measureText(reading.text)
     }
-    val valueY = cy + 2f
+    val valueY = cy
     val groupWidth = measured + gap + arrowSize
     val left = cx - groupWidth / 2f
     canvas.drawText(reading.text, left, valueY - (valuePaint.ascent() + valuePaint.descent()) / 2f, valuePaint)
@@ -287,7 +287,7 @@ internal fun bundledFaceHaloBitmap(
             left + measured + gap, valueY - arrowSize / 2f - 4f)
     }
 
-    drawCentered(if (isMmol) "MMOL/L" else "MG/DL", cx, cy + 31f, 10f, 120f, medium,
+    drawCentered(if (isMmol) "MMOL/L" else "MG/DL", cx, cy + 37f, 10f, 120f, medium,
         0xFF8CA6C4.toInt(), 0.12f)
 
     if (nowMillis != null) {
@@ -297,7 +297,7 @@ internal fun bundledFaceHaloBitmap(
         } else {
             app?.getString(R.string.android_auto_minutes_ago, minutes) ?: "$minutes min ago"
         }
-        drawPill(age, cy + 52f, 0xFF0F2137.toInt(), 0x428FC7FF, null,
+        drawPill(age, cy + 60f, 0xFF0F2137.toInt(), 0x428FC7FF, null,
             0xFFD7E7F8.toInt(), 9.5f, medium)
     }
     return image

@@ -268,7 +268,7 @@ class WatchFacePackageTests(unittest.TestCase):
             "ComplicationRenderer.drawArrow(canvas, arrowSize",
             "R.string.android_auto_minutes_ago",
             "stateText, cy - 55f",
-            "drawPill(age, cy + 52f",
+            "drawPill(age, cy + 60f",
         ):
             self.assertIn(needle, provider)
 
