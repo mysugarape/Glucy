@@ -4,7 +4,7 @@
 
 Wellen Amber mit dem Reiter-Marker ist jetzt das gebündelte
 WFF-v4-Ziffernblatt der Wear-App (`watchface/`, Paket
-`tk.glucodata.ng.watchfacepush.glucose`, Version 22 / 1.19, Anzeigename
+`tk.glucodata.ng.watchfacepush.glucose`, Version 23 / 1.20, Anzeigename
 **Glucy Wellen**). Die Lieferung bleibt Watch Face Push über
 `assets/default_watchface.apk`; das Ziffernblatt wird nicht per
 Sideload installiert.
@@ -71,7 +71,16 @@ Sans Light 42), Datum (Slot 6), Wetter-Temperatur, IOB/COB-Zeile mit
 Slots 7/8, Termin (Slot 9), Schritte (Slot 4) und Akku-Prozent (Slot 3).
 Der Farbverlauf entsteht nur in Android Canvas (`SweepGradient`); es gibt
 keine Animationen und keine Timer im Ziffernblatt. Das Bitmap wird nur
-neu gezeichnet, wenn sich die Komplikationsdaten ändern.
+neu gezeichnet, wenn sich die Komplikationsdaten ändern. Der
+Bounding-Bereich von Slot 5 umfasst die ganze Fläche (0, 0, 450 × 450):
+WFF schneidet Slot-Inhalte an der Bounding Area ab („Any content outside
+of the bounding area is cropped“). In Build 125 war die Touch-Fläche
+130, 88, 270 × 232; die Uhr schnitt das Dial-Bild dadurch auf ein
+Rechteck in der Mitte ab, sodass der größte Teil des Rings, die
+Glas-Scheiben, die Kachel, der Reiter-Marker und die Zeit-im-Ziel-Zeile
+fehlten. Die übrigen Slots behalten ihre engen Bounding-Boxen, damit
+sich ihre Tipp-Flächen nicht überlappen; die des Dials liegt bewusst
+über der ganzen Fläche.
 
 ### Ambient und Bedienung
 
@@ -129,7 +138,7 @@ Aurora wurden nur geprüft, nicht gebaut.
 
 Wellen Amber with the Reiter marker is now the bundled WFF v4 watch face
 of the Wear app (`watchface/`, package
-`tk.glucodata.ng.watchfacepush.glucose`, version 22 / 1.19, display name
+`tk.glucodata.ng.watchfacepush.glucose`, version 23 / 1.20, display name
 **Glucy Wellen**). Delivery stays on Watch Face Push through
 `assets/default_watchface.apk`; the face is not sideloaded.
 
@@ -192,7 +201,14 @@ Native WFF elements sit on top: clock (DigitalClock, IBM Plex Sans Light
 calendar event (slot 9), steps (slot 4) and battery percentage (slot 3).
 The gradient is drawn only in Android Canvas (`SweepGradient`); the face
 has no animations and no timers. The bitmap redraws only when the
-complication data changes.
+complication data changes. Slot 5 keeps its bounding area across the
+whole face (0, 0, 450 × 450): WFF crops slot content to the bounding
+area ("Any content outside of the bounding area is cropped"). Build 125
+used a smaller tap box (130, 88, 270 × 232), so the watch cut the dial
+image to a centre rectangle and the rest of the ring, the glass discs,
+the tile, the Reiter marker and the in-range line were missing. The
+other slots keep their small bounding boxes so their tap areas do not
+overlap; the dial's tap area intentionally covers the whole face.
 
 ### Ambient and interaction
 

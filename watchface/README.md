@@ -148,6 +148,12 @@ Notes from hardware testing (Xiaomi Watch 5, Wear OS 6):
   weather and calendar line stay fixed to their providers. Switching
   away from the pushed face in the picker still needs confirming on
   the Xiaomi Watch 5 once a build carries it.
+- WFF crops slot content to the slot's `BoundingBox`. Build 125 gave
+  the dial slot a small tap box (130, 88, 270 × 232) and the watch cut
+  the 450 px dial image to a centre rectangle: the rest of the ring,
+  the glass discs, the tile, the Reiter marker and the in-range line
+  were missing. Slot 5 now declares the full face (0, 0, 450 × 450);
+  the other slots keep small, disjoint boxes.
 - After installing with wireless debugging, turn **Wireless
   debugging** and **ADB debugging** back off on the watch.
 
