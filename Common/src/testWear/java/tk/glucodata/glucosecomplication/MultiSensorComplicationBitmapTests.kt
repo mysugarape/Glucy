@@ -95,23 +95,45 @@ class MultiSensorComplicationBitmapTests {
         withoutOverflow.recycle()
     }
 
-    @Test fun haloDialBitmapCarriesRingReadingAndMissingState() {
+    @Test fun wellenDialBitmapCarriesRingReadingMarkerAndMissingState() {
         val values = listOf(row("one", "6,8", 6.8f, firstColor))
-        val image = bundledFaceHaloBitmap(values, android.graphics.Typeface.DEFAULT, "No value", 121_000L, 3.9f, 10.0f)
-        assertEquals(BUNDLED_FACE_HALO_SIZE, image.width)
-        assertEquals(BUNDLED_FACE_HALO_SIZE, image.height)
-        // Transparent corners keep the photo overlay clear of the WFF backdrop.
-        assertEquals(0, android.graphics.Color.alpha(image.getPixel(0, 0)))
-        // The ring, target band, state pill, value and marker must all draw.
+        val image = bundledFaceWellenBitmap(
+            values, android.graphics.Typeface.DEFAULT, "No value", 121_000L, 3.9f, 10.0f,
+            timeInRangePercent = 82, batteryPercent = 72,
+        )
+        assertEquals(BUNDLED_FACE_DIAL_SIZE, image.width)
+        assertEquals(BUNDLED_FACE_DIAL_SIZE, image.height)
+        // Wellen paints its own opaque night-blue field, corners included.
+        assertEquals(255, android.graphics.Color.alpha(image.getPixel(0, 0)))
+        // Wave backdrop, ring, Reiter marker, state pill, value and glass tile draw.
         var ink = 0
         for (y in 0 until image.height) for (x in 0 until image.width) {
             if (android.graphics.Color.alpha(image.getPixel(x, y)) > 80) ink++
         }
-        assertTrue("Halo dial must render a visible gauge and reading", ink > 8_000)
-        val missing = bundledFaceHaloBitmap(emptyList(), android.graphics.Typeface.DEFAULT, "No value", 121_000L, 3.9f, 10.0f)
+        assertTrue("Wellen dial must render a visible gauge and reading", ink > 8_000)
+        val highReading = bundledFaceWellenBitmap(
+            listOf(row("one", "11,5", 11.5f, firstColor)),
+            android.graphics.Typeface.DEFAULT, "No value", 121_000L, 3.9f, 10.0f,
+        )
+        assertFalse("a high reading must move the Reiter marker and value", image.sameAs(highReading))
+        val missing = bundledFaceWellenBitmap(
+            emptyList(), android.graphics.Typeface.DEFAULT, "No value", 121_000L, 3.9f, 10.0f,
+        )
         assertFalse("missing reading must replace the hero value and marker", image.sameAs(missing))
         image.recycle()
+        highReading.recycle()
         missing.recycle()
+    }
+
+    @Test fun timeInRangeIgnoresMissingValuesAndRoundsToPercent() {
+        assertNull(bundledFaceTimeInRange(emptyList(), 3.9f, 10.0f))
+        val points = listOf(
+            tk.glucodata.GlucosePoint(0L, 5f, 5f),
+            tk.glucodata.GlucosePoint(60_000L, 7f, 7f),
+            tk.glucodata.GlucosePoint(120_000L, 12f, 12f),
+        )
+        assertEquals(67, bundledFaceTimeInRange(points, 3.9f, 10.0f))
+        assertEquals(100, bundledFaceTimeInRange(points.dropLast(1), 3.9f, 10.0f))
     }
 
     @Test fun bundledChartUsesActualWideBitmapAndDashedFuture() {
@@ -228,3 +250,4 @@ class MultiSensorComplicationBitmapTests {
         assertFalse("reading ink must be visible", bounds.isEmpty)
     }
 }
+
