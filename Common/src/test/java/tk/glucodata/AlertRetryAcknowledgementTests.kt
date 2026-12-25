@@ -481,6 +481,7 @@ class AlertRetryAcknowledgementTests {
                     static class MessageSender { static void sendwakestream() {} }
                     static class WearSync2 { static void requestSync() {} }
                     static class WearComplicationValue { static void updateall() {} }
+                    private boolean isSleepSilenceActive() { return false; }
                     public boolean lossalarm(long at) { return lossofsignalalarm(4, 0, "No reading", "LOSS", true, false); }
                     public void mobileTick() { runOnAlertThread(() -> mobileHandle()); }
                     public void wearTick() { runOnAlertThread(() -> wearHandle()); }
