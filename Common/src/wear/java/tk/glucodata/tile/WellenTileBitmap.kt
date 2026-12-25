@@ -3,6 +3,7 @@ package tk.glucodata.tile
 import android.graphics.Bitmap
 import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
+import android.graphics.DashPathEffect
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
@@ -25,20 +26,21 @@ internal const val WELLEN_TILE_RANGE_HOURS = 3
 internal const val WELLEN_TILE_RANGE_MS = WELLEN_TILE_RANGE_HOURS * 60L * 60L * 1000L
 
 /**
- * Renders the "Glucy Wellen" tile in the 450 px design space of the watch face
- * and scales it to [sizePx]. It carries the same night-blue field, dot raster,
- * spectrum ring, Reiter marker, state pill, reading, trend arrow, unit, age
- * pill and glass discs as the face. The left glass disc shows the battery, the
- * right one the 24 h time in range; weather, calendar events and steps stay on
- * the watch face. The Fuge glass tile at the bottom holds the recent trace as
- * a wave, coloured with the ring's value scale and a soft mint target band.
+ * Renders the "Glucy Wellen" glucose tile in the 450 px design space of the
+ * watch face and scales it to [sizePx]. The tile is made for the values only:
+ * night-blue field with dot raster, spectrum ring with the Reiter marker,
+ * state pill, large reading, trend arrow, unit, age pill, target-range labels
+ * and the recent history chart in the bottom Fuge glass. Nothing from the
+ * watch face's extra widgets (weather, battery, steps, time in range, clock)
+ * is repeated here. The chart is a clean glass panel: quiet hour grid, mint
+ * target band, smooth monotone wave in the ring's value scale with a soft area
+ * fill and a glowing newest-reading marker.
  */
 internal fun wellenTileBitmap(
     sizePx: Int,
     readingText: String,
     value: Float?,
     rate: Float?,
-    isMmol: Boolean,
     low: Float,
     high: Float,
     lowText: String,
@@ -46,8 +48,6 @@ internal fun wellenTileBitmap(
     stateText: String,
     ageText: String?,
     unitText: String,
-    timeInRangePercent: Int?,
-    batteryPercent: Int?,
     chartLabel: String,
     history: List<GlucosePoint>,
     nowMillis: Long,
@@ -187,10 +187,10 @@ internal fun wellenTileBitmap(
         }
         tickAngle += 10
     }
-    val targetTick = strokePaint(0xFFF4FBFF.toInt(), 2.2f, Paint.Cap.ROUND).apply { alpha = 217 }
+    val targetTick = strokePaint(0xFFF4FBFF.toInt(), 2.4f, Paint.Cap.ROUND).apply { alpha = 230 }
     listOf(low, high).forEach { limit ->
-        val (x1, y1) = polar(WellenDesign.angle(limit, low, high), 171.8f)
-        val (x2, y2) = polar(WellenDesign.angle(limit, low, high), 189.8f)
+        val (x1, y1) = polar(WellenDesign.angle(limit, low, high), 170.8f)
+        val (x2, y2) = polar(WellenDesign.angle(limit, low, high), 190.4f)
         canvas.drawLine(x1, y1, x2, y2, targetTick)
     }
 
@@ -257,121 +257,80 @@ internal fun wellenTileBitmap(
         canvas.drawText(text, x, centerY - (paint.ascent() + paint.descent()) / 2f, paint)
     }
 
-    // State pill above the value.
-    val pillText = textPaint(bold, 11.4f, palette.pillInk, 0.75f / 11.4f)
+    // State pill above the reading.
+    val pillText = textPaint(bold, 12.6f, palette.pillInk, 0.7f / 12.6f)
     val pillTextWidth = pillText.measureText(stateText)
-    val pillWidth = 35f + pillTextWidth
+    val pillWidth = 39f + pillTextWidth
     val pillLeft = cx - pillWidth / 2f
-    val pillCenterY = 104f
-    val pillRect = RectF(pillLeft, pillCenterY - 12f, pillLeft + pillWidth, pillCenterY + 12f)
-    canvas.drawRoundRect(pillRect, 12f, 12f, fillPaint(palette.pillFill))
-    canvas.drawRoundRect(pillRect, 12f, 12f, strokePaint(palette.pillStroke, 1f))
-    canvas.drawCircle(pillLeft + 14f, pillCenterY, 3f, fillPaint(palette.pillDot))
-    canvas.drawText(stateText, pillLeft + 23f,
+    val pillCenterY = 100f
+    val pillRect = RectF(pillLeft, pillCenterY - 13.5f, pillLeft + pillWidth, pillCenterY + 13.5f)
+    canvas.drawRoundRect(pillRect, 13.5f, 13.5f, fillPaint(palette.pillFill))
+    canvas.drawRoundRect(pillRect, 13.5f, 13.5f, strokePaint(palette.pillStroke, 1.1f))
+    canvas.drawCircle(pillLeft + 15.5f, pillCenterY, 3.4f, fillPaint(palette.pillDot))
+    canvas.drawText(stateText, pillLeft + 25.5f,
         pillCenterY - (pillText.ascent() + pillText.descent()) / 2f, pillText)
 
-    // Reading, trend arrow and unit.
-    val valueCenterX = 208f
-    val valueCenterY = 186f
+    // Reading, trend arrow and unit — larger and calmer without the face widgets.
+    val valueCenterX = 197f
+    val valueCenterY = 181f
     if (value == null) {
-        val dash = textPaint(light, 96f, WellenDesign.DIM)
+        val dash = textPaint(light, 104f, WellenDesign.DIM)
         dash.textAlign = Paint.Align.CENTER
         canvas.drawText("—", valueCenterX,
             valueCenterY - (dash.ascent() + dash.descent()) / 2f, dash)
     } else {
-        val number = textPaint(semibold, 114f, WellenDesign.INK, -0.021f)
+        val number = textPaint(semibold, 124f, WellenDesign.INK, -0.021f)
         number.textAlign = Paint.Align.CENTER
         val measured = number.measureText(readingText)
-        if (measured > 168f) number.textSize *= 168f / measured
+        if (measured > 180f) number.textSize *= 180f / measured
         canvas.drawText(readingText, valueCenterX,
             valueCenterY - (number.ascent() + number.descent()) / 2f, number)
         val safeRate = rate?.takeIf { it.isFinite() }
         if (safeRate != null) {
-            ComplicationRenderer.drawArrow(canvas, 48f, 48f, safeRate, palette.arrow, 281f, 152.6f)
+            ComplicationRenderer.drawArrow(canvas, 54f, 54f, safeRate, palette.arrow, 294f, 145f)
         }
     }
-    drawCentered(unitText, cx, 255.3f, 13.5f, 170f, medium, WellenDesign.UNIT_INK, 1.6f / 13.5f)
+    drawCentered(unitText, cx, 251.3f, 17.5f, 200f, medium, WellenDesign.UNIT_INK, 1.5f / 17.5f)
 
     // Age pill under the unit.
     if (!ageText.isNullOrEmpty()) {
-        val agePaint = textPaint(medium, 13f, WellenDesign.AGE_INK)
+        val agePaint = textPaint(medium, 14.6f, WellenDesign.AGE_INK)
         agePaint.textAlign = Paint.Align.CENTER
-        val ageWidth = maxOf(80f, agePaint.measureText(ageText) + 36f)
+        val ageWidth = maxOf(88f, agePaint.measureText(ageText) + 38f)
         val ageLeft = cx - ageWidth / 2f
-        val ageCenterY = 283f
-        val ageRect = RectF(ageLeft, ageCenterY - 12f, ageLeft + ageWidth, ageCenterY + 12f)
-        canvas.drawRoundRect(ageRect, 12f, 12f, fillPaint(WellenDesign.PILL_SURFACE))
-        canvas.drawRoundRect(ageRect, 12f, 12f,
-            strokePaint(WellenDesign.CHROME, 1f).apply { alpha = 77 })
+        val ageCenterY = 284f
+        val ageRect = RectF(ageLeft, ageCenterY - 13f, ageLeft + ageWidth, ageCenterY + 13f)
+        canvas.drawRoundRect(ageRect, 13f, 13f, fillPaint(WellenDesign.PILL_SURFACE))
+        canvas.drawRoundRect(ageRect, 13f, 13f,
+            strokePaint(WellenDesign.CHROME, 1.1f).apply { alpha = 77 })
         canvas.drawText(ageText, cx, ageCenterY - (agePaint.ascent() + agePaint.descent()) / 2f, agePaint)
     }
 
-    // Target limit labels beside the ring.
-    drawCentered(lowText, 74f, 237.6f, 12.5f, 54f, semibold, WellenDesign.LIMIT_INK)
-    drawCentered(highText, 331f, 87.6f, 12.5f, 54f, semibold, WellenDesign.LIMIT_INK)
+    // Target limit labels beside the ring (the Zielbereich).
+    drawCentered(lowText, 74f, 237.6f, 16f, 62f, semibold, WellenDesign.LIMIT_INK)
+    drawCentered(highText, 331f, 87.6f, 16f, 62f, semibold, WellenDesign.LIMIT_INK)
 
-    // Glass discs: battery on the left, 24 h time in range on the right.
-    fun drawDisc(centerX: Float, centerY: Float) {
-        canvas.drawCircle(centerX, centerY, 27f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = RadialGradient(centerX - 6.48f, centerY - 12.96f, 44.28f,
-                intArrayOf(0x94356897.toInt(), 0x8C12293F.toInt(), 0xCC07121F.toInt()),
-                floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)
-        })
-        canvas.drawCircle(centerX, centerY, 27f,
-            strokePaint(WellenDesign.CHROME, 1f).apply { alpha = 66 })
-        canvas.drawArc(RectF(centerX - 27f, centerY - 27f, centerX + 27f, centerY + 27f),
-            216f, 86f, false,
-            strokePaint(WellenDesign.GLASS_EDGE, 1.1f, Paint.Cap.ROUND).apply { alpha = 61 })
-    }
-    drawDisc(97f, 186f)
-    drawDisc(357f, 186f)
-
-    // Battery icon with a fill level from the watch battery, percentage below it.
-    val iconStroke = WellenDesign.LIMIT_INK
-    canvas.drawRoundRect(RectF(94f, 164.78f, 100f, 168.38f), 1.32f, 1.32f, fillPaint(iconStroke))
-    val batteryBody = RectF(90.4f, 167.6f, 103.6f, 190.4f)
-    canvas.drawRoundRect(batteryBody, 3.6f, 3.6f, fillPaint(0x8C0B1828.toInt()))
-    canvas.drawRoundRect(batteryBody, 3.6f, 3.6f, strokePaint(iconStroke, 2.2f))
-    val level = batteryPercent?.coerceIn(0, 100)
-    if (level != null && level > 0) {
-        val fillBottom = 188f
-        val fillTop = 169.6f
-        val fillHeight = (fillBottom - fillTop) * (level / 100f)
-        if (fillHeight > 0.5f) {
-            val corner = minOf(1.8f, fillHeight / 2f)
-            canvas.drawRoundRect(RectF(92.5f, fillBottom - fillHeight, 101.5f, fillBottom),
-                corner, corner, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    shader = LinearGradient(92.5f, fillTop, 92.5f, fillBottom,
-                        intArrayOf(0xFFA9DCFF.toInt(), 0xFF6FB4F5.toInt()), null,
-                        Shader.TileMode.CLAMP)
-                    alpha = 242
-                })
-        }
-    }
-    drawCentered(if (level != null) "$level %" else "—", 97f, 200.5f, 12.5f, 44f, semibold,
-        0xFFE8F2FF.toInt())
-
-    // Time-in-range disc: small target ring icon plus the 24 h percentage.
-    canvas.drawCircle(357f, 175.6f, 6.2f, strokePaint(iconStroke, 2.1f, Paint.Cap.ROUND))
-    canvas.drawCircle(357f, 175.6f, 2.1f, fillPaint(iconStroke))
-    drawCentered(if (timeInRangePercent != null) "$timeInRangePercent %" else "—",
-        357f, 200.5f, 12.5f, 44f, semibold, 0xFFE8F2FF.toInt())
-
-    // Fuge on glass: the bottom glass tile carries the wave trace.
-    val tileRect = RectF(86f, 310f, 364f, 407f)
-    canvas.drawRoundRect(tileRect, 22f, 22f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        shader = LinearGradient(0f, 310f, 0f, 407f,
+    // Fuge on glass: the bottom glass panel carries the history chart.
+    val tileRect = RectF(86f, 304f, 364f, 412f)
+    canvas.drawRoundRect(tileRect, 24f, 24f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        shader = LinearGradient(0f, 304f, 0f, 412f,
             intArrayOf(0xB3143253.toInt(), 0xC7081727.toInt()), null, Shader.TileMode.CLAMP)
     })
-    canvas.drawRoundRect(tileRect, 22f, 22f,
+    canvas.drawRoundRect(tileRect, 24f, 24f,
         strokePaint(WellenDesign.CHROME, 1f).apply { alpha = 64 })
-    canvas.drawLine(112f, 311.2f, 338f, 311.2f,
+    canvas.drawLine(112f, 305.2f, 338f, 305.2f,
         strokePaint(WellenDesign.GLASS_EDGE, 1f, Paint.Cap.ROUND).apply { alpha = 46 })
-    val labelPaint = textPaint(bold, 9.6f, WellenDesign.LABEL, 1.15f / 9.6f)
-    canvas.drawText(chartLabel, 112f,
-        322.8f - (labelPaint.ascent() + labelPaint.descent()) / 2f, labelPaint)
 
-    drawWaveTrace(
+    // Chart header: label on the left, target range on the right.
+    val labelPaint = textPaint(bold, 12.4f, WellenDesign.LABEL, 1.1f / 12.4f)
+    val labelBaseline = 321.8f - (labelPaint.ascent() + labelPaint.descent()) / 2f
+    canvas.drawText(chartLabel, 107f, labelBaseline, labelPaint)
+    val rangePaint = textPaint(semibold, 12f, WellenDesign.LIMIT_INK)
+    rangePaint.textAlign = Paint.Align.RIGHT
+    val rangeBaseline = 321.8f - (rangePaint.ascent() + rangePaint.descent()) / 2f
+    canvas.drawText("$lowText–$highText", 343f, rangeBaseline, rangePaint)
+
+    drawWellenChart(
         canvas = canvas,
         low = low,
         high = high,
@@ -379,9 +338,9 @@ internal fun wellenTileBitmap(
         history = history,
         nowMillis = nowMillis,
         paletteCapsule = palette.capsule,
-        left = 108f,
-        top = 330f,
-        right = 342f,
+        left = 107f,
+        top = 335f,
+        right = 343f,
         bottom = 398f,
     )
 
@@ -389,11 +348,13 @@ internal fun wellenTileBitmap(
 }
 
 /**
- * The recent trace inside the tile's Fuge glass: target band in the ring's
- * mint, a smooth wave in the ring's value scale (rose low, mint in target,
- * amber high, rose very high) and a dot on the latest reading.
+ * The recent history inside the Fuge glass panel: a quiet hour grid, the mint
+ * target band between the limits, and the readings as a smooth monotone wave
+ * coloured by the ring's value scale with a soft area fill below it. The newest
+ * reading carries a glowing dot in the ring's colour. Without history a quiet
+ * wave line keeps the glass panel calm instead of empty.
  */
-private fun drawWaveTrace(
+private fun drawWellenChart(
     canvas: Canvas,
     low: Float,
     high: Float,
@@ -424,26 +385,40 @@ private fun drawWaveTrace(
     canvas.save()
     canvas.clipRect(left, top, right, bottom)
 
-    // Target band in the ring's mint, soft at both edges.
+    // Quiet hour grid: one hairline per hour of the window, small foot ticks.
+    val gridPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 0.8f
+        color = WellenDesign.CHROME
+        alpha = 22
+    }
+    for (hour in 1 until WELLEN_TILE_RANGE_HOURS) {
+        val gx = left + width * hour / WELLEN_TILE_RANGE_HOURS
+        canvas.drawLine(gx, top, gx, bottom, gridPaint)
+        canvas.drawLine(gx, bottom, gx, bottom + 3.4f, strokePaint(WellenDesign.CHROME, 1f).apply { alpha = 52 })
+    }
+
+    // Target band in the ring's mint with dashed limit lines.
     val bandTop = y(high)
     val bandBottom = y(low)
     if (bandBottom > bandTop) {
         canvas.drawRect(left, bandTop, right, bandBottom, Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = LinearGradient(0f, bandTop, 0f, bandBottom,
-                intArrayOf(0x007BE0B8, 0x467BE0B8, 0x007BE0B8),
+                intArrayOf(0x147BE0B8, 0x3D7BE0B8, 0x147BE0B8),
                 floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)
         })
     }
-    val limitLine = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    val limitPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        strokeWidth = 0.8f
+        strokeWidth = 0.9f
         color = WellenDesign.IN_RANGE
-        alpha = 46
+        alpha = 86
+        pathEffect = DashPathEffect(floatArrayOf(3.2f, 3.2f), 0f)
     }
-    canvas.drawLine(left, bandTop, right, bandTop, limitLine)
-    canvas.drawLine(left, bandBottom, right, bandBottom, limitLine)
+    canvas.drawLine(left, bandTop, right, bandTop, limitPaint)
+    canvas.drawLine(left, bandBottom, right, bandBottom, limitPaint)
 
-    // The trace uses the ring's value scale as a vertical colour gradient.
+    val latestColor = value?.let { WellenDesign.ringColor(it, low, high) } ?: paletteCapsule
     val shader = traceShader(top, bottom)
     fun tracePaint(strokeWidth: Float, alpha: Int): Paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
@@ -455,60 +430,104 @@ private fun drawWaveTrace(
     }
 
     if (points.size >= 2) {
-        val path = Path()
-        var previous: GlucosePoint? = null
-        for (point in points) {
-            val px = x(point.timestamp)
-            val py = y(point.value)
-            val last = previous
-            if (last == null) {
-                path.moveTo(px, py)
-            } else {
-                val controlX = (x(last.timestamp) + px) / 2f
-                path.cubicTo(controlX, y(last.value), controlX, py, px, py)
-            }
-            previous = point
-        }
-        canvas.drawPath(path, tracePaint(6.2f, 70).apply {
-            maskFilter = BlurMaskFilter(2.6f, BlurMaskFilter.Blur.NORMAL)
-        })
-        canvas.drawPath(path, tracePaint(2.4f, 255))
+        val xs = FloatArray(points.size) { x(points[it].timestamp) }
+        val ys = FloatArray(points.size) { y(points[it].value) }
+        val curve = monotonePath(xs, ys)
 
-        val latest = points.last()
-        val dotX = x(latest.timestamp)
-        val dotY = y(latest.value)
-        canvas.drawCircle(dotX, dotY, 5.2f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        // Soft area fill under the wave in the newest reading's ring colour.
+        val area = Path(curve).apply {
+            lineTo(xs.last(), bottom)
+            lineTo(xs.first(), bottom)
+            close()
+        }
+        canvas.drawPath(area, Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.FILL
-            color = paletteCapsule
-            alpha = 70
+            shader = LinearGradient(0f, top, 0f, bottom,
+                intArrayOf(withAlpha(latestColor, 0x59), withAlpha(latestColor, 0x1F), 0x00000000),
+                floatArrayOf(0f, 0.62f, 1f), Shader.TileMode.CLAMP)
         })
-        canvas.drawCircle(dotX, dotY, 2.8f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+
+        canvas.drawPath(curve, tracePaint(7.2f, 74).apply {
+            maskFilter = BlurMaskFilter(3f, BlurMaskFilter.Blur.NORMAL)
+        })
+        canvas.drawPath(curve, tracePaint(2.8f, 255))
+
+        // Newest reading: glow, ring and bright core in the ring's colour.
+        val dotX = xs.last()
+        val dotY = ys.last()
+        canvas.drawCircle(dotX, dotY, 9.5f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.FILL
-            color = paletteCapsule
+            shader = RadialGradient(dotX, dotY, 9.5f,
+                intArrayOf(withAlpha(latestColor, 0x8C), withAlpha(latestColor, 0x00)),
+                floatArrayOf(0f, 1f), Shader.TileMode.CLAMP)
         })
-        canvas.drawCircle(dotX, dotY, 1.2f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.FILL
-            color = 0xFFFFFFFF.toInt()
-        })
+        canvas.drawCircle(dotX, dotY, 4.6f, fillPaint(0xE607121F.toInt()))
+        canvas.drawCircle(dotX, dotY, 4.6f, strokePaint(latestColor, 2f))
+        canvas.drawCircle(dotX, dotY, 2.2f, fillPaint(latestColor))
+        canvas.drawCircle(dotX, dotY, 0.9f, fillPaint(0xFFFFFFFF.toInt()))
     } else {
-        // Without history the tile still shows the ring's wave language.
+        // Without history the panel still shows the Wellen wave language.
         val wave = Path().apply {
-            moveTo(left, top + height * 0.55f)
-            cubicTo(left + width * 0.22f, top + height * 0.38f,
-                left + width * 0.34f, top + height * 0.42f,
-                left + width * 0.52f, top + height * 0.55f)
-            cubicTo(left + width * 0.70f, top + height * 0.68f,
-                left + width * 0.82f, top + height * 0.66f,
+            moveTo(left, top + height * 0.56f)
+            cubicTo(left + width * 0.22f, top + height * 0.36f,
+                left + width * 0.36f, top + height * 0.40f,
+                left + width * 0.54f, top + height * 0.56f)
+            cubicTo(left + width * 0.72f, top + height * 0.72f,
+                left + width * 0.84f, top + height * 0.68f,
                 right, top + height * 0.48f)
         }
-        canvas.drawPath(wave, tracePaint(1.8f, 95))
-        val latestY = value?.let { y(it) } ?: (top + height * 0.55f)
-        canvas.drawCircle(right, latestY, 2.6f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.FILL
-            color = paletteCapsule
+        canvas.drawPath(wave, tracePaint(5.6f, 44).apply {
+            maskFilter = BlurMaskFilter(2.6f, BlurMaskFilter.Blur.NORMAL)
         })
+        canvas.drawPath(wave, tracePaint(2f, 135))
+        if (points.size == 1 || value != null) {
+            val dotY = if (points.size == 1) y(points.first().value) else y(value!!)
+            val dotX = if (points.size == 1) x(points.first().timestamp) else right - 2f
+            canvas.drawCircle(dotX, dotY, 7.5f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.FILL
+                shader = RadialGradient(dotX, dotY, 7.5f,
+                    intArrayOf(withAlpha(latestColor, 0x70), withAlpha(latestColor, 0x00)),
+                    floatArrayOf(0f, 1f), Shader.TileMode.CLAMP)
+            })
+            canvas.drawCircle(dotX, dotY, 3f, fillPaint(latestColor))
+            canvas.drawCircle(dotX, dotY, 1.2f, fillPaint(0xFFFFFFFF.toInt()))
+        }
     }
     canvas.restore()
+}
+
+/**
+ * Smooth monotone cubic curve through the points (Fritsch-Carlson tangents):
+ * the wave never overshoots between readings, so peaks and lows stay honest.
+ */
+private fun monotonePath(xs: FloatArray, ys: FloatArray): Path {
+    val n = xs.size
+    val path = Path()
+    if (n == 0) return path
+    path.moveTo(xs[0], ys[0])
+    if (n == 1) return path
+    val deltas = FloatArray(n - 1)
+    for (i in 0 until n - 1) {
+        val dx = xs[i + 1] - xs[i]
+        deltas[i] = if (dx != 0f) (ys[i + 1] - ys[i]) / dx else 0f
+    }
+    val tangents = FloatArray(n)
+    tangents[0] = deltas[0]
+    tangents[n - 1] = deltas[n - 2]
+    for (i in 1 until n - 1) {
+        val a = deltas[i - 1]
+        val b = deltas[i]
+        tangents[i] = if (a * b <= 0f) 0f else (2f * a * b) / (a + b)
+    }
+    for (i in 0 until n - 1) {
+        val dx = xs[i + 1] - xs[i]
+        path.cubicTo(
+            xs[i] + dx / 3f, ys[i] + tangents[i] * dx / 3f,
+            xs[i + 1] - dx / 3f, ys[i + 1] - tangents[i + 1] * dx / 3f,
+            xs[i + 1], ys[i + 1],
+        )
+    }
+    return path
 }
 
 /** Vertical gradient from the ring's colour stops, top (high) to bottom (low). */
@@ -518,3 +537,6 @@ private fun traceShader(top: Float, bottom: Float): LinearGradient {
     val colors = IntArray(stops.size) { stops[it].second }
     return LinearGradient(0f, top, 0f, bottom, colors, positions, Shader.TileMode.CLAMP)
 }
+
+private fun withAlpha(color: Int, alpha: Int): Int =
+    (color and 0x00FFFFFF) or ((alpha.coerceIn(0, 255)) shl 24)

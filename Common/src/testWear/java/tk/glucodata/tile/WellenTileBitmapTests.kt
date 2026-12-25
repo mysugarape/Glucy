@@ -35,7 +35,6 @@ class WellenTileBitmapTests {
         readingText = text,
         value = value,
         rate = 0.5f,
-        isMmol = true,
         low = 3.9f,
         high = 10.0f,
         lowText = "3,9",
@@ -43,8 +42,6 @@ class WellenTileBitmapTests {
         stateText = "IM ZIEL",
         ageText = "vor 2 Min.",
         unitText = "MMOL/L",
-        timeInRangePercent = 82,
-        batteryPercent = 72,
         chartLabel = "VERLAUF · 3 H",
         history = history,
         nowMillis = now,
@@ -89,5 +86,24 @@ class WellenTileBitmapTests {
         assertFalse("history must change the wave trace", withHistory.sameAs(withoutHistory))
         withHistory.recycle()
         withoutHistory.recycle()
+    }
+
+    @Test fun tileShowsNoBatteryOrTimeInRangeDiscs() {
+        val image = render(6.8f)
+        // Where the face has its glass discs the value tile keeps the quiet field.
+        for ((x, y) in listOf(97 to 186, 357 to 186, 97 to 200, 357 to 200)) {
+            val pixel = image.getPixel(x, y)
+            val brightness = (Color.red(pixel) + Color.green(pixel) + Color.blue(pixel)) / 3
+            assertTrue("value tile must not draw face widgets at $x/$y", brightness < 110)
+        }
+        // The target range appears in the chart header on the right.
+        var rangeInk = 0
+        for (y in 310 until 334) for (x in 260 until 346) {
+            val pixel = image.getPixel(x, y)
+            val brightness = (Color.red(pixel) + Color.green(pixel) + Color.blue(pixel)) / 3
+            if (Color.alpha(pixel) > 120 && brightness > 150) rangeInk++
+        }
+        assertTrue("chart header must show the target range", rangeInk > 10)
+        image.recycle()
     }
 }

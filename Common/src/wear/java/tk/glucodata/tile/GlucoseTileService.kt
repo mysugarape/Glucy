@@ -25,18 +25,17 @@ import tk.glucodata.MainActivity
 import tk.glucodata.NotificationHistorySource
 import tk.glucodata.Notify
 import tk.glucodata.R
-import tk.glucodata.glucosecomplication.BundledFaceTimeInRange
 import tk.glucodata.glucosecomplication.GlucoseComplicationData
-import tk.glucodata.glucosecomplication.bundledFaceBatteryPercent
 import tk.glucodata.glucosecomplication.bundledFaceTargets
 import tk.glucodata.ui.util.GlucoseFormatter
 
 /**
- * The glucose tile in the "Glucy Wellen" design of the watch face: night-blue
- * field, spectrum ring with the Reiter marker, reading, trend arrow, state and
- * age pills, glass discs and the Fuge glass tile with the recent trace as a
- * wave in the ring's value scale. Weather and calendar stay on the face.
- * Tapping the tile opens the app.
+ * The glucose tile in the "Glucy Wellen" design: night-blue field, spectrum
+ * ring with the Reiter marker, state pill, reading, trend arrow, unit, age
+ * pill, target-range labels and the Fuge glass panel with the recent history
+ * chart in the ring's value scale. The tile is made for the values only: it
+ * repeats no face widgets such as weather, battery or time in range. Tapping
+ * the tile opens the app.
  *
  * Tiles are laid out by the system, which can only show what a layout
  * describes, so the picture is rendered here and handed over as one image
@@ -154,7 +153,6 @@ class GlucoseTileService : TileService() {
                 readingText = reading.text,
                 value = reading.value.takeIf { it.isFinite() && it > 0f },
                 rate = reading.rate,
-                isMmol = isMmol,
                 low = targets.low,
                 high = targets.high,
                 lowText = GlucoseFormatter.format(targets.low, isMmol),
@@ -162,10 +160,6 @@ class GlucoseTileService : TileService() {
                 stateText = stateText,
                 ageText = ageText,
                 unitText = if (isMmol) "MMOL/L" else "MG/DL",
-                timeInRangePercent = BundledFaceTimeInRange.percent(
-                    reading.sensorId, isMmol, targets.low, targets.high, now,
-                ),
-                batteryPercent = bundledFaceBatteryPercent(app),
                 chartLabel = chartLabel,
                 history = history,
                 nowMillis = now,
