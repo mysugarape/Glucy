@@ -99,7 +99,7 @@ internal fun bundledFaceTimeInRange(points: List<GlucosePoint>, low: Float, high
 }
 
 /** Reads the last 24 h at most once per five minutes; the dial rebuilds every minute for age. */
-private object BundledFaceTimeInRange {
+internal object BundledFaceTimeInRange {
     private const val REFRESH_MS = 5L * 60_000L
 
     private data class Cached(
@@ -145,7 +145,7 @@ internal fun bundledFaceBatteryPercent(context: Context): Int? {
     }.getOrNull()
 }
 
-private data class WellenPalette(
+internal data class WellenPalette(
     val glow: Int,
     val capsule: Int,
     val core: Int,
@@ -157,7 +157,7 @@ private data class WellenPalette(
 )
 
 /** Marker, arrow and state pill take the colour of the value's place on the ring. */
-private object WellenPalettes {
+internal object WellenPalettes {
     val rose = WellenPalette(
         glow = 0xFFFF7A8A.toInt(), capsule = 0xFFFF8C9B.toInt(), core = 0xFFFFB2BC.toInt(),
         arrow = 0xFFFF9BA8.toInt(),
@@ -184,32 +184,24 @@ private object WellenPalettes {
     )
 }
 
+/** Palette of the value's place on the ring; neutral without a reading. */
+internal fun wellenPaletteFor(reading: Boolean, value: Float?, low: Float, high: Float): WellenPalette {
+    val topRoseStart = high + (high - low) * 0.475f
+    return when {
+        !reading || value == null -> WellenPalettes.neutral
+        value < low -> WellenPalettes.rose
+        value <= high -> WellenPalettes.mint
+        value >= topRoseStart -> WellenPalettes.rose
+        else -> WellenPalettes.amber
+    }
+}
+
 /**
  * Faceted spectrum ring from the Wellen Amber design. Positions are fractions
  * of the target span around the low and high limits; the preview values
- * (3,9 / 10,0 mmol/L) map to the same colours.
+ * (3,9 / 10,0 mmol/L) map to the same colours. Shared with the tile and main screen.
  */
-private val WELLEN_RING_STOPS = listOf(
-    -0.230f to 0xFFDD586F.toInt(),
-    -0.180f to 0xFFFF7A8A.toInt(),
-    -0.115f to 0xFFFF7A8A.toInt(),
-    -0.057f to 0xFFFF9D8F.toInt(),
-    0.000f to 0xFFF7C3A4.toInt(),
-    0.057f to 0xFFBFE3B2.toInt(),
-    0.115f to 0xFF7BE0B8.toInt(),
-    0.484f to 0xFF8CEAC4.toInt(),
-    0.869f to 0xFF7BE0B8.toInt(),
-    0.943f to 0xFFAAE4B8.toInt(),
-    1.008f to 0xFFEAD9A4.toInt(),
-    1.074f to 0xFFFFCB92.toInt(),
-    1.139f to 0xFFFFB774.toInt(),
-    1.311f to 0xFFFFBE82.toInt(),
-    1.385f to 0xFFF9A760.toInt(),
-    1.475f to 0xFFFF987F.toInt(),
-    1.549f to 0xFFFF8589.toInt(),
-    1.615f to 0xFFFF7A8A.toInt(),
-    1.650f to 0xFFE0576D.toInt(),
-)
+private val WELLEN_RING_STOPS = WellenDesign.ringStops
 
 /**
  * Wellen Amber dial for the bundled watch face: wave backdrop with dot raster,
@@ -384,14 +376,7 @@ internal fun bundledFaceWellenBitmap(
     }
 
     // Marker, arrow and pill colour follows the value's place on the ring.
-    val topRoseStart = high + span * 0.475f
-    val palette = when {
-        reading == null || value == null -> WellenPalettes.neutral
-        value < low -> WellenPalettes.rose
-        value <= high -> WellenPalettes.mint
-        value >= topRoseStart -> WellenPalettes.rose
-        else -> WellenPalettes.amber
-    }
+    val palette = wellenPaletteFor(reading != null, value, low, high)
     val stateText = when {
         reading == null || value == null -> missingText
         value > high -> app?.getString(R.string.high_range) ?: "High"
