@@ -21,7 +21,7 @@ internal object GlucoseTileFrame {
      */
     /**
      * Share of the screen diameter the square picture takes. The picture is a
-     * round Halo disc on transparent corners, so the round bezel clips nothing
+     * round Wellen disc on transparent corners, so the round bezel clips nothing
      * visible and the ring reaches close to the edge.
      */
     private const val SIDE_SHARE = 0.94f

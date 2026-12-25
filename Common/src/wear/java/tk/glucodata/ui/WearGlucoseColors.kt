@@ -6,6 +6,7 @@ import androidx.compose.ui.graphics.lerp
 import tk.glucodata.GlucoseRangeColors
 import tk.glucodata.GlucoseValueTone
 import tk.glucodata.Natives
+import tk.glucodata.glucosecomplication.WellenDesign
 
 /**
  * The watch's glucose colours, resolved exactly as the phone resolves them.
@@ -123,3 +124,12 @@ internal fun wearTracePalette(
         band(veryLow, .58f, .74f),
     )
 }
+
+/** Trace palette of the Wellen ring: rose low, mint in range, amber high, rose very high. */
+internal fun wellenTracePalette(): WearTracePalette = WearTracePalette(
+    veryHigh = Color(WellenDesign.VERY_HIGH),
+    high = Color(WellenDesign.HIGH),
+    inRange = Color(WellenDesign.IN_RANGE),
+    low = Color(WellenDesign.LOW),
+    veryLow = Color(WellenDesign.VERY_LOW),
+)

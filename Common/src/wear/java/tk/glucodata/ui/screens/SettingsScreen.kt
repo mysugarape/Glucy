@@ -21,7 +21,6 @@ import tk.glucodata.ui.CockpitScreenList
 import tk.glucodata.ui.CockpitSectionLabel
 import tk.glucodata.ui.CockpitSwitchRow
 import tk.glucodata.ui.theme.Cockpit
-import tk.glucodata.tile.WearTileStyle
 
 /**
  * Cockpit settings: display switches and the version.
@@ -37,7 +36,6 @@ fun SettingsScreen(onOpenQuickTile: () -> Unit = {}) {
     val journalSettings = androidx.compose.runtime.remember(context) { WearJournalChartSettings(context) }
     val showJournal by journalSettings.visible.collectAsState(journalSettings.current())
     val journal by tk.glucodata.WearJournalSync.journal.collectAsState()
-    var tileStyle by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(WearTileStyle.style(context)) }
 
     CockpitScreenList(title = stringResource(R.string.settings)) {
         item {
@@ -76,22 +74,6 @@ fun SettingsScreen(onOpenQuickTile: () -> Unit = {}) {
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 1.dp),
                 )
             }
-        }
-        item {
-            val labels = listOf(
-                stringResource(R.string.wear_tile_style_chart),
-                stringResource(R.string.wear_tile_style_value),
-                stringResource(R.string.wear_tile_style_iob),
-            )
-            tk.glucodata.ui.CockpitButton(
-                text = stringResource(R.string.wear_tile_style) + ": " + labels[tileStyle],
-                onClick = {
-                    tileStyle = (tileStyle + 1) % WearTileStyle.COUNT
-                    WearTileStyle.setStyle(context, tileStyle)
-                },
-                style = tk.glucodata.ui.CockpitButtonStyle.Secondary,
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
-            )
         }
         item {
             tk.glucodata.ui.CockpitButton(
