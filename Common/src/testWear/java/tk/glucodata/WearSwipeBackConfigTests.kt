@@ -42,7 +42,11 @@ class WearSwipeBackConfigTests {
 
     @Test
     fun `interactive wear chart reports horizontal scroll semantics`() {
-        val chart = File(moduleRoot, "src/wear/java/tk/glucodata/ui/screens/ChartScreen.kt").readText()
+        // WearChart lives in its own file, drawn by InteractiveWearChartPanel in ChartScreen.kt.
+        val chartDir = File(moduleRoot, "src/wear/java/tk/glucodata/ui/screens")
+        val chart = listOf("ChartScreen.kt", "WearChart.kt").joinToString("\n") {
+            File(chartDir, it).readText()
+        }
         assertTrue(
             "Interactive WearChart must expose horizontalScrollAxisRange so sideways pans are not stolen by window swipe-to-dismiss",
             chart.contains("horizontalScrollAxisRange = ScrollAxisRange("),
