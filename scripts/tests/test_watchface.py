@@ -25,6 +25,8 @@ package and would break silently again:
 - Wellen keeps its fixed dial, date, weather and calendar slots, and the
   editable IOB/COB values in the top line plus battery/steps slots stay
   within the round bezel;
+- the dial slot's bounding box covers the whole face (WFF crops slot
+  content to the bounding area) while the other slots stay disjoint;
 - ambient mode dims the dial and keeps clock, date, weather, IOB/COB,
   calendar, steps and battery readable, with no animated or continuously
   updating elements.
@@ -480,11 +482,11 @@ class WatchFacePackageTests(unittest.TestCase):
         labels = [f.text for f in group.iter("Font")]
         self.assertEqual(labels, ["IOB", "·", "COB"])
 
-    def test_slot_tap_bounds_do_not_overlap(self):
+    def test_slot_bounds_keep_dial_full_face_and_other_slots_disjoint(self):
         face = parse(WATCHFACE / "res/raw/watchface.xml")
         slots = list(face.iter("ComplicationSlot"))
         rect = lambda s: tuple(int(s.get(k)) for k in ("x", "y", "width", "height"))
-        def tap_rect(s):
+        def bounding(s):
             x, y, _, _ = rect(s)
             a, b, w, h = rect(s.find("BoundingBox"))
             return x + a, y + b, w, h
@@ -494,16 +496,32 @@ class WatchFacePackageTests(unittest.TestCase):
             a, b, c, d = second
             return x + w <= a or a + c <= x or y + h <= b or b + d <= y
 
-        for i, first in enumerate(slots):
-            for second in slots[i + 1:]:
+        # WFF crops slot content to the bounding area ("Any content outside of
+        # the bounding area is cropped"). The Wellen dial is a 450 px photo
+        # image, so slot 5 must keep the whole face inside its bounding box:
+        # build 125 had a small tap box (130, 88, 270 x 232) and the watch cut
+        # the dial to a centre rectangle, losing ring, discs, tile and marker.
+        dial = slots_by_id(face)["5"]
+        self.assertEqual(rect(dial), (0, 0, 450, 450))
+        self.assertEqual(rect(dial.find("BoundingBox")), (0, 0, 450, 450))
+        for slot in slots:
+            x, y, w, h = rect(slot)
+            a, b, c, d = rect(slot.find("BoundingBox"))
+            self.assertTrue(a >= 0 and b >= 0 and a + c <= w and b + d <= h,
+                f"slot {slot.get('slotId')} bounding area must stay inside its slot")
+
+        # The dial covers the whole face and its tap area therefore overlaps the
+        # other slots. Every other pair stays apart, visually and for taps.
+        others = [s for s in slots if s.get("slotId") != "5"]
+        for slot in others:
+            self.assertTrue(inside_bezel(*rect(slot), margin=2), slot.get("slotId"))
+        for i, first in enumerate(others):
+            for second in others[i + 1:]:
                 pair = {first.get("slotId"), second.get("slotId")}
-                self.assertTrue(disjoint(tap_rect(first), tap_rect(second)),
+                self.assertTrue(disjoint(bounding(first), bounding(second)),
                     f"slot tap areas {pair} must not overlap")
-                # The dial is a 450 px photo image with the full composition; its
-                # visual box may overlap other slots, the touch areas may not.
-                if "5" not in pair:
-                    self.assertTrue(disjoint(rect(first), rect(second)),
-                        f"visual slot boxes {pair} must not overlap")
+                self.assertTrue(disjoint(rect(first), rect(second)),
+                    f"visual slot boxes {pair} must not overlap")
 
     def test_typography_is_static_ibm_plex_sans(self):
         for name in ("ibm_plex_sans_light", "ibm_plex_sans_bold"):
