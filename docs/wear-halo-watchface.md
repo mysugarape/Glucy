@@ -1,52 +1,85 @@
-# Halo Ziffernblatt — Umsetzung und Entscheidungen
+# Wellen-Ziffernblatt (Reiter) — Umsetzung und Entscheidungen
 
 ## Deutsch
 
-Halo ist jetzt das gebündelte WFF-v4-Ziffernblatt der Wear-App
-(`watchface/`, Paket `tk.glucodata.ng.watchfacepush.glucose`,
-Version 21 / 1.18). Die Lieferung bleibt Watch Face Push über
+Wellen Amber mit dem Reiter-Marker ist jetzt das gebündelte
+WFF-v4-Ziffernblatt der Wear-App (`watchface/`, Paket
+`tk.glucodata.ng.watchfacepush.glucose`, Version 22 / 1.19, Anzeigename
+**Glucy Wellen**). Die Lieferung bleibt Watch Face Push über
 `assets/default_watchface.apk`; das Ziffernblatt wird nicht per
 Sideload installiert.
 
 ### Gestaltung und Werte
 
-- **Zielring um den Wert:** `BundledFaceValueDataSourceService` rendert
-  ein transparentes 450-px-Bild (randnah bis an den Rand des runden Displays) mit 260°-Zielring, Zielband aus den
-  echten Grenzwerten der App, Grenzwert-Beschriftung, Status-Pille
-  (lokalisiert: Im Ziel / Hoch / Tief), großem Wert, Trendpfeil der
-  App, Einheit und Alters-Pille. Der Marker sitzt auf dem Ring an der
-  Stelle des aktuellen Werts. Fehlt ein Wert, erscheinen ein
-  Strich und „Kein Wert“ statt eines alten Werts.
-- **Zwei Mini-Ringe:** IOB (blau) und COB (amber) sitzen unter dem
-  Dial in festen Ringkörpern; die Werte kommen aus den vorhandenen
-  Journal-Providern. Die Ringe sind bewusst keine Fortschrittsbögen:
-  IOB und COB haben kein natürliches Maximum, ein Bogen bräuchte eine
-  erfundene Skala. Der Wert im Ring ist der echte Wert mit Einheit.
+- **Wellen-Amber-Basis:** `BundledFaceValueDataSourceService` rendert
+  ein opakes 450-px-Bild in Android Canvas: Nachtblau-Hintergrund mit
+  stillem Punkt-Raster (20 Ringe, ungerade Ringe um einen halben
+  Schritt versetzt), Ring mit Verlauf Rosé-Rot → Mint im Ziel →
+  Salbeigrün → helles Gold → Amber → Rosé-Rot ganz oben, offene Lücke
+  unten in der Mitte, Skalenstriche und Grenzwert-Beschriftung (3,9 /
+  10,0 in mmol/L bzw. die echten Zielgrenzen der App). Der Verlauf ist
+  ein `SweepGradient` im Canvas, um 152° gedreht, mit weichem Schein
+  und dunklem Kanal; die Farbstopps liegen in k-Einheiten relativ zu
+  den Zielgrenzen. Der Ring umfasst 236° von 152° bis 388° um
+  Mittelpunkt (225, 212) mit Radius 180.
+- **Reiter-Marker:** Eine leuchtende Kapsel sitzt auf dem Ring an der
+  Stelle des aktuellen Werts, wie ein Schieberegler-Knopf: Amber-Rand,
+  heller Kern, weicher Schein, Breite 31 / 24 / 12,5 px, als kurzer
+  Bogen von ±3,8° um die Wertposition. Die Farbe nimmt er an der Stelle
+  des Werts auf dem Ring an: tief Rosé-Rot, im Ziel Mint, hoch Amber,
+  ganz oben wieder Rosé-Rot. Bei fehlendem Wert verschwindet der Marker.
+- **Zustand, Wert, Trend und Alter:** Status-Pille (lokalisiert: Im
+  Ziel / Hoch / Tief), großer Wert, Trendpfeil der App, Einheit
+  (MMOL/L bzw. MG/DL) und Alters-Pille („vor N Min.“, lokalisiert)
+  stehen im Zentrum in der Palette der Wertstelle. Fehlt ein Wert,
+  erscheinen ein Strich und „Kein Wert“ statt eines alten Werts.
+- **Zeit im Ziel:** Unten links zeigt das Blatt „IM ZIELBEREICH 82 %“
+  aus den echten Werten der letzten 24 Stunden
+  (`NotificationHistorySource.getDisplayHistory`, 5-Minuten-Cache);
+  ohne Werte steht dort „—“.
+- **Glas-Scheiben:** Akku links und Wetter rechts sitzen in zwei
+  Glas-Scheiben mit Fuge, haarfeinem Ring und Icon. Der Füllstand des
+  Akku-Icons folgt dem System-Akkustand; die Prozentzahl kommt aus
+  `WATCH_BATTERY`. Das Wetter zeigt die Temperatur (`4°`) und blendet
+  sich aus, wenn WFF Wetter als nicht verfügbar meldet oder
+  `showWeather` aus ist.
+- **Fuge auf Glas:** Die abgerundete Glas-Kachel unten trägt die Fuge
+  (durchgehende Linie) und den Trenner zwischen linker Uhr-Spalte und
+  rechter Spalte mit nächstem Termin („TERMIN“) und Schritten
+  („SCHRITTE“); Beschriftungen lokalisiert.
+- **Obere Zeile:** Feste farbige Labels `IOB` (blau), `·` und `COB`
+  (amber) mit den Werten aus `JournalIobDataSourceService` und
+  `JournalCobDataSourceService`.
 - **Datum:** Systemquelle `DAY_AND_DATE`, zentriert unter der Uhrzeit.
-- **Wetter:** WFF-Wetterquelle mit Bedingung und Temperatur
-  (`Bedingung · 4°`), ausgeblendet wenn nicht verfügbar; in der
-  Ziffernblatt-Bearbeitung abschaltbar.
 - **Kalender:** Nächster Termin über die Wear-OS-Systemquelle
-  `NEXT_EVENT` in einer ruhigen Zeile über der Fußzeile. Ohne Termin
-  bleibt die Zeile leer. Die Quelle braucht die
-  Komplikations-Berechtigung des Systems auf der Uhr; bis zur Freigabe
-  bleibt die Zeile leer. Die App liest keine Telefon-Kalender.
-- **Schritte und Batterie:** Systemquellen `STEP_COUNT` und
-  `WATCH_BATTERY`, kompakt in der Fußzeile.
+  `NEXT_EVENT` in der rechten Spalte der Kachel. Ohne Termin bleibt das
+  Feld leer. Die Quelle braucht die Komplikations-Berechtigung des
+  Systems auf der Uhr; bis zur Freigabe bleibt das Feld leer. Die App
+  liest keine Telefon-Kalender.
 - **Nicht übernommen:** Ein Delta wie „Δ +0,3“ stand in der Vorlage,
-  ist aber in den Komplikationsdaten nicht zuverlässig verfügbar
-  (nur Trendrate und Alter). Statt eines erfundenen Deltas zeigt Halo
+  ist aber in den Komplikationsdaten nicht zuverlässig verfügbar (nur
+  Trendrate und Alter). Statt eines erfundenen Deltas zeigt Wellen
   Alter und Trendpfeil.
+
+### Technischer Aufbau
+
+Das Dial-Bitmap (Slot 5, `PHOTO_IMAGE`, 450 × 450) enthält Hintergrund,
+Raster, Ring, Reiter, Wert, Pfeil, Einheit, Pillen, Glas-Scheiben samt
+Icons, Fuge und Kachel samt lokalisierten Labels und Zeit-im-Ziel-Zeile.
+Darüber liegen als native WFF-Elemente: Uhrzeit (DigitalClock, IBM Plex
+Sans Light 42), Datum (Slot 6), Wetter-Temperatur, IOB/COB-Zeile mit
+Slots 7/8, Termin (Slot 9), Schritte (Slot 4) und Akku-Prozent (Slot 3).
+Der Farbverlauf entsteht nur in Android Canvas (`SweepGradient`); es gibt
+keine Animationen und keine Timer im Ziffernblatt. Das Bitmap wird nur
+neu gezeichnet, wenn sich die Komplikationsdaten ändern.
 
 ### Ambient und Bedienung
 
-Immer-An-Zeit ist eine Systemoption. Ist sie eingeschaltet, zeigt Halo
-einen rein schwarzen Hintergrund, Uhrzeit und den gedimmten Halo-Dial.
-Ein dünner, vollständiger Ring liegt im Ambient hinter dem Dial und
-schließt die offene Lücke des aktiven Zielbogens; der Ring wirkt also
-nicht abgeschnitten. Datum, Wetter, Schritte, Batterie, Kalender und
-die Mini-Ringe für IOB und COB bleiben mit reduzierter Deckkraft lesbar
-bzw. erkennbar. Der große Hintergrund mit Raster und Glühen bleibt aus.
+Immer-An-Zeit ist eine Systemoption. Ist sie eingeschaltet, zeigt Wellen
+einen rein schwarzen Hintergrund, das Dial-Bitmap mit Alpha 150, die
+Uhrzeit mit reduziertem Alpha (225) und Datum, Wetter, IOB/COB-Zeile,
+Termin, Schritte und Akku lesbar mit verringerter Deckkraft. Die
+IOB/COB-Gruppe liegt bei Alpha 200.
 
 Alle Ambient-Wechsel haben `duration="0.0"`, damit beim Wechsel keine
 Übergangsanimation flackert oder zusätzliche Bilder braucht. Das Blatt
@@ -85,58 +118,88 @@ Mögliche Wege und Aufwand:
 4. **Sideload** der drei Pakete: auf der Xiaomi Watch 5 verworfen, weil
    es den Picker nach der Auswahl sperrt.
 
-Halo selbst bleibt die eine gebündelte Variante; Meridian, Porcelain
-und Aurora wurden nur geprüft, nicht gebaut.
+Wellen bleibt die eine gebündelte Variante; Meridian, Porcelain und
+Aurora wurden nur geprüft, nicht gebaut.
 
 ---
 
-# Halo watch face — implementation and decisions
+# Wellen watch face (Reiter) — implementation and decisions
 
 ## English
 
-Halo is now the bundled WFF v4 watch face of the Wear app (`watchface/`,
-package `tk.glucodata.ng.watchfacepush.glucose`, version 21 / 1.18).
-Delivery stays on Watch Face Push through
+Wellen Amber with the Reiter marker is now the bundled WFF v4 watch face
+of the Wear app (`watchface/`, package
+`tk.glucodata.ng.watchfacepush.glucose`, version 22 / 1.19, display name
+**Glucy Wellen**). Delivery stays on Watch Face Push through
 `assets/default_watchface.apk`; the face is not sideloaded.
 
 ### Design and values
 
-- **Target ring around the value:** `BundledFaceValueDataSourceService`
-  renders a transparent 450 px bitmap that reaches the edge of the round display, with a 260° target ring, the
-  in-range band from the app's real target limits, limit labels, a
-  localized state pill (In range / High / Low), the large reading, the
-  app's trend arrow, unit and age pill. The marker sits on the ring at
-  the current value. A missing reading shows a dash and the localized
-  “No value” state instead of a stale number.
-- **Two mini rings:** IOB (blue) and COB (amber) sit below the dial in
-  fixed ring bodies, fed by the existing journal providers. They are
-  deliberately not progress arcs: IOB and COB have no natural maximum,
-  so an arc would need an invented scale. The ring text is the real
-  value with its unit.
+- **Wellen Amber base:** `BundledFaceValueDataSourceService` renders an
+  opaque 450 px bitmap in Android Canvas: night-blue field with the
+  quiet dot raster (twenty rings, odd rings offset by half a step), a
+  ring with the gradient rose-red → mint in range → sage green → light
+  gold → amber → rose-red at the very top, the open gap at bottom
+  centre, tick marks and limit labels (3.9 / 10.0 in mmol/L or the app's
+  real target limits). The gradient is a `SweepGradient` in the canvas,
+  rotated to 152°, with a soft glow and a dark channel; its colour stops
+  live in k units relative to the target limits. The ring spans 236°
+  from 152° to 388° around centre (225, 212) with radius 180.
+- **Reiter marker:** A glowing capsule sits on the ring at the current
+  value, like a slider knob: amber rim, bright core, soft glow, widths
+  31 / 24 / 12.5 px, drawn as a short arc of ±3.8° around the value
+  position. It takes the colour of the value's place on the ring:
+  rose-red when low, mint in range, amber when high, rose-red again at
+  the very top. With no reading the marker disappears.
+- **State, value, trend and age:** state pill (localized: In range /
+  High / Low), large reading, the app's trend arrow, unit (MMOL/L or
+  MG/DL) and age pill (`N min ago`, localized) sit in the centre in the
+  palette of the value position. A missing reading shows a dash and the
+  localized “No value” state instead of a stale number.
+- **Time in range:** bottom left reads `IN RANGE 82 %` from the real
+  readings of the last 24 hours
+  (`NotificationHistorySource.getDisplayHistory`, 5-minute cache);
+  without readings it shows `—`.
+- **Glass discs:** battery on the left and weather on the right sit in
+  two glass discs with a seam, hairline ring and icon. The battery icon
+  fill follows the system battery level; the percentage comes from
+  `WATCH_BATTERY`. Weather shows the temperature (`4°`) and hides when
+  WFF reports weather unavailable or `showWeather` is off.
+- **Fuge on glass:** the rounded glass tile at the bottom carries the
+  seam (continuous line) and the divider between the left clock column
+  and the right column with next event (`Event`) and steps (`Steps`),
+  labels localized.
+- **Top line:** fixed coloured labels `IOB` (blue), `·` and `COB`
+  (amber) with the values from `JournalIobDataSourceService` and
+  `JournalCobDataSourceService`.
 - **Date:** system `DAY_AND_DATE` source, centered under the time.
-- **Weather:** WFF weather source with condition and temperature
-  (`condition · 4°`), hidden when unavailable and switchable off in
-  the face editor.
 - **Calendar:** next event through the Wear OS system source
-  `NEXT_EVENT` on one quiet line above the footer. It stays blank when
+  `NEXT_EVENT` in the right column of the tile. It stays blank when
   there is no event. The source needs the watch's complication-data
-  permission; until it is granted the line stays empty. The app does
+  permission; until it is granted the field stays empty. The app does
   not read phone calendars directly.
-- **Steps and battery:** system `STEP_COUNT` and `WATCH_BATTERY`
-  sources in the compact footer.
 - **Left out:** the template's delta (“Δ +0,3”) is not reliably
-  available in the complication data (only trend rate and age). Halo
+  available in the complication data (only trend rate and age). Wellen
   shows the age and trend arrow instead of inventing a delta.
+
+### Technical layout
+
+The dial bitmap (slot 5, `PHOTO_IMAGE`, 450 × 450) contains the field,
+raster, ring, Reiter marker, value, arrow, unit, pills, glass discs with
+icons, Fuge and tile with localized labels and the time-in-range line.
+Native WFF elements sit on top: clock (DigitalClock, IBM Plex Sans Light
+42), date (slot 6), weather temperature, IOB/COB line with slots 7/8,
+calendar event (slot 9), steps (slot 4) and battery percentage (slot 3).
+The gradient is drawn only in Android Canvas (`SweepGradient`); the face
+has no animations and no timers. The bitmap redraws only when the
+complication data changes.
 
 ### Ambient and interaction
 
-Always-on is a system option. When it is on, Halo shows a pure black
-background, the dimmed clock and the dimmed Halo dial. A thin complete
-ring sits behind the dial in ambient mode and closes the open gap of the
-active target arc, so the ring does not look cut off. Date, weather,
-steps, battery, calendar and the twin IOB/COB rings remain visible and
-readable at reduced alpha. The large backdrop with raster and glow stays
-off.
+Always-on is a system option. When it is on, Wellen shows a pure black
+background, the dial bitmap at alpha 150, the clock at reduced alpha
+(225), and date, weather, IOB/COB line, event, steps and battery
+readable at reduced alpha. The IOB/COB group uses alpha 200.
 
 All ambient changes use `duration="0.0"` so no transition animation
 flickers or needs extra frames. The face has no animations, seconds or
@@ -172,5 +235,5 @@ Possible routes and effort:
 4. **Sideload** the three packages: rejected on the Xiaomi Watch 5
    because it locks the picker after selection.
 
-Halo remains the one bundled variant; Meridian, Porcelain and Aurora
+Wellen remains the one bundled variant; Meridian, Porcelain and Aurora
 were only checked, not built.
