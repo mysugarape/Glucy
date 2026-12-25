@@ -1,5 +1,10 @@
 # Wear main screen: "Cockpit HUD" design brief
 
+> Updated: the main screen now uses the Wellen Amber design of the watch face
+> (ring, Reiter marker, graph paper, glass and Fuge tile, chart in the Wellen
+> palette). See [wear-wellen-tile-main.md](wear-wellen-tile-main.md) for the
+> current tile and main-screen design in German and English.
+
 Goal: the watch app must not read like the stock Glucy Wear layout. It must
 feel like an instrument, not a list with a card. Every element answers "how am
 I now?" first and everything else second.
