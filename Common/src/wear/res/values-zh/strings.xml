@@ -37,4 +37,6 @@
     <string name="wear_journal_derived_title">日志 IOB / COB</string>
     <string name="wear_journal_iob">IOB %1$s</string>
     <string name="wear_journal_cob">COB %1$s</string>
+    <string name="watchface_event_label">日程</string>
+    <string name="watchface_steps_label">步数</string>
 </resources>

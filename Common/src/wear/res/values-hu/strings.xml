@@ -37,4 +37,6 @@
     <string name="wear_journal_derived_title">Napló: IOB / COB</string>
     <string name="wear_journal_iob">IOB %1$s</string>
     <string name="wear_journal_cob">COB %1$s</string>
+    <string name="watchface_event_label">Esemény</string>
+    <string name="watchface_steps_label">Lépések</string>
 </resources>

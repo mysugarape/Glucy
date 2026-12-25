@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="watchface_event_label">Событие</string>
+    <string name="watchface_steps_label">Шаги</string>
+</resources>
