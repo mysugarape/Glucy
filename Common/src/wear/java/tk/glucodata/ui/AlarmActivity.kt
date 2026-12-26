@@ -10,17 +10,19 @@ import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -28,19 +30,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.IntOffset
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
-import androidx.wear.compose.material3.Button
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
@@ -248,6 +252,9 @@ private fun AlarmContent(
 ) {
     val glucoseColor = model.glucoseColor ?: Cockpit.Primary
     val displayTrend = remember(model.trend) { model.trend.takeIf { it.isNotBlank() } }
+    // On small watches the hint would take the room the reading needs; the swipe
+    // still works there, the buttons are the primary way out anyway.
+    val showSwipeHint = LocalConfiguration.current.screenHeightDp >= SWIPE_HINT_MIN_SCREEN_DP
     var dragX by remember { mutableFloatStateOf(0f) }
 
     Column(
@@ -267,77 +274,140 @@ private fun AlarmContent(
                 }
             }
             .offset { IntOffset(dragX.roundToInt(), 0) }
-            .padding(horizontal = 22.dp, vertical = 28.dp),
+            .padding(start = 18.dp, top = 16.dp, end = 18.dp, bottom = 22.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
     ) {
-        Text(
-            text = model.alertLabel,
-            style = MaterialTheme.typography.titleMedium,
-            color = Cockpit.Alarm,
-            textAlign = TextAlign.Center,
+        // The action buttons keep their own height at the bottom. In the old single
+        // Column the reading block used all height on small round watches and the
+        // button Row was measured to zero height: only the tone played, with nothing
+        // to tap. A weighted reading block above the buttons cannot squeeze them.
+        Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 4.dp),
-        )
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center,
-            modifier = Modifier.fillMaxWidth(),
+                .weight(1f)
+                .fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
         ) {
             Text(
-                text = model.primaryGlucose,
-                fontFamily = PlexDataCondensed,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 50.sp,
-                lineHeight = 54.sp,
-                color = glucoseColor,
+                text = model.alertLabel,
+                style = MaterialTheme.typography.titleMedium,
+                color = Cockpit.Alarm,
                 textAlign = TextAlign.Center,
-                maxLines = 1,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 4.dp),
             )
-            if (displayTrend != null) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
                 Text(
-                    text = displayTrend,
-                    style = MaterialTheme.typography.displaySmall,
-                    color = Cockpit.TextPrimary,
-                    modifier = Modifier.padding(start = 4.dp),
+                    text = model.primaryGlucose,
+                    fontFamily = PlexDataCondensed,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 50.sp,
+                    lineHeight = 54.sp,
+                    color = glucoseColor,
+                    textAlign = TextAlign.Center,
                     maxLines = 1,
+                )
+                if (displayTrend != null) {
+                    Text(
+                        text = displayTrend,
+                        style = MaterialTheme.typography.displaySmall,
+                        color = Cockpit.TextPrimary,
+                        modifier = Modifier.padding(start = 4.dp),
+                        maxLines = 1,
+                    )
+                }
+            }
+            model.secondaryGlucose?.let {
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Cockpit.TextSecondary,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(top = 2.dp, bottom = 6.dp),
+                )
+            }
+            if (showSwipeHint) {
+                Text(
+                    text = stringResource(R.string.wear_alarm_swipe_hint),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Cockpit.TextMuted,
+                    textAlign = TextAlign.Center,
                 )
             }
         }
-        model.secondaryGlucose?.let {
-            Text(
-                text = it,
-                style = MaterialTheme.typography.labelMedium,
-                color = Cockpit.TextSecondary,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(top = 2.dp, bottom = 12.dp),
-            )
-        }
-        Text(
-            text = stringResource(R.string.wear_alarm_swipe_hint),
-            style = MaterialTheme.typography.labelSmall,
-            color = Cockpit.TextMuted,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(bottom = 8.dp),
-        )
         Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 6.dp),
         ) {
-            CockpitButton(
+            AlarmActionButton(
                 text = stringResource(R.string.snooze),
                 onClick = onSnooze,
                 leadingIcon = Symbols.SnoozeFilled,
+                primary = true,
                 modifier = Modifier.weight(1f),
             )
-            CockpitButton(
+            AlarmActionButton(
                 text = stringResource(R.string.notification_dismiss_action_dismiss),
                 onClick = onDismiss,
-                style = CockpitButtonStyle.Secondary,
                 leadingIcon = Symbols.CloseFilled,
+                primary = false,
                 modifier = Modifier.weight(1f),
             )
         }
+    }
+}
+
+/** Below this screen height (dp) the swipe hint is left out so the reading fits. */
+private const val SWIPE_HINT_MIN_SCREEN_DP = 208
+
+/**
+ * Compact alarm action for the two-button row. The shared [CockpitButton] is built
+ * for full-width rows: its 16dp side padding and 18dp icon leave no room for the
+ * label when two buttons share a small round watch. This keeps the same pill look
+ * with a readable label and a 44dp touch height.
+ */
+@Composable
+private fun AlarmActionButton(
+    text: String,
+    onClick: () -> Unit,
+    leadingIcon: ImageVector,
+    primary: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val background = if (primary) Cockpit.Primary else Cockpit.SurfaceRaised
+    val contentColor = if (primary) Cockpit.OnPrimary else Cockpit.TextPrimary
+    Row(
+        modifier = modifier
+            .heightIn(min = 44.dp)
+            .clip(CircleShape)
+            .background(background)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 4.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = leadingIcon,
+            contentDescription = null,
+            tint = contentColor,
+            modifier = Modifier.size(17.dp),
+        )
+        Spacer(Modifier.width(3.dp))
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp, lineHeight = 14.sp),
+            color = contentColor,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+        )
     }
 }
