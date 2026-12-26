@@ -55,9 +55,9 @@ ist die Basis. Auf dem Etagen-Layout (zwei Spalten Glas-Kapseln, Reihenbreite
 folgt dem runden Rand; 4 Werte in 2 Reihen, 5–6 in 3 Reihen, der 5. Wert
 mittig) liegen jetzt drei neue Ausgestaltungen. Hintergrund, Farben, Gläser,
 Reiter-Kapsel und Kopf-Pille bleiben. Umschalten mit einer Zeile:
-`QuickTileFrame.variant` in `QuickTileFrame.kt` (Enum `QuickTileVariant`);
-gesetzt ist vorerst `STRUCTURE` (Gliederung). Nach Devs Wahl wird die
-gewählte Variante als Standard gesetzt und die Wear-App gebaut.
+`QuickTileFrame.variant` in `QuickTileFrame.kt` (Enum `QuickTileVariant`).
+Dev hat `STRUCTURE` (Gliederung) gewählt und freigegeben; sie ist als
+Standard gesetzt und wird so gebaut.
 
 - **Geometrie und Trefferflächen:** Alle drei Varianten bleiben im
   450er-Designraum. Gliederung und Tiefe teilen das Etagen-Raster (sicherer
@@ -67,12 +67,12 @@ gewählte Variante als Standard gesetzt und die Wear-App gebaut.
   `QuickTileFrame.hitRows(...)` liefert dieselben Flächen als Zeilen für das
   Kachel-Layout in `QuickTileService`, damit Bild und Tippziele deckungsgleich
   sind. Jede Variante trägt 4, 5 und 6 Werte.
-- **A · Gliederung (`STRUCTURE`, id `gliederung`):** Mehr Struktur in jeder
-  Kapsel: dunkle Kopfleiste mit senkrechter Reiter-Kapsel und Namen, darunter
-  eine gravierte Trennlinie, dann die Wertzone mit großer Zahl in Lese-Farbe
-  und kleinerer Einheit in Akzentfarbe. Zwischen den Reihen liegt eine dunkle
-  Glas-Stufe („Etage“) mit heller Vorderkante. Name 16,5–19 px, Zahl
-  42–58 px, Einheit 52 % der Zahl.
+- **A · Gliederung (`STRUCTURE`, id `gliederung`, von Dev gewählt):** Mehr
+  Struktur in jeder Kapsel: dunkle Kopfleiste mit senkrechter Reiter-Kapsel
+  und Namen, dann die Wertzone mit großer Zahl in Lese-Farbe und kleinerer
+  Einheit in Akzentfarbe. Die Kapseln stehen ohne Linien darunter nur mit
+  Abstand untereinander (keine Trennlinie, keine Glas-Stufe). Name
+  16,5–19 px, Zahl 42–58 px, Einheit 52 % der Zahl.
 - **B · Kompakt (`COMPACT`, id `kompakt`):** Ruhiger und dichter: Kapseln
   näher am Rundrand, größere Werte (4 Werte: 64 px, 5–6 Werte: 46 px), weniger
   Rand (8 px innen), flaches Glas ohne Schein und ohne Lichtkante,
@@ -157,9 +157,8 @@ the basis. Three new designs now build on the Etagen layout (two columns of
 glass capsules whose row widths follow the round rim; 4 values in 2 rows, 5–6
 in 3 rows, the 5th value centred). Background, colours, glass surfaces, Reiter
 capsule and header pill stay. Switch with one line: `QuickTileFrame.variant`
-in `QuickTileFrame.kt` (enum `QuickTileVariant`). `STRUCTURE` (Gliederung) is
-set for now; after Dev's choice the picked variant becomes the default and the
-Wear app gets built.
+in `QuickTileFrame.kt` (enum `QuickTileVariant`). Dev chose `STRUCTURE`
+(Gliederung) and approved it; it is set as default and is built this way.
 
 - **Geometry and hit areas:** All three variants stay in the 450 px design
   space. Gliederung and Tiefe share the Etagen grid (212 px safe radius);
@@ -168,12 +167,12 @@ Wear app gets built.
   small margin and never overlap. `QuickTileFrame.hitRows(...)` returns the
   same areas as rows for the tile layout in `QuickTileService`, so image and
   tap targets match. Every variant supports 4, 5 and 6 values.
-- **A · Gliederung (`STRUCTURE`, id `gliederung`):** More structure inside
-  each capsule: a dark header rail with a vertical Reiter capsule and the name,
-  an engraved divider below it, then the value zone with a big number in
-  reading ink and a smaller unit in the accent colour. A dark glass step
-  ("Etage") with a bright front edge sits between the rows. Name 16.5–19 px,
-  number 42–58 px, unit 52 % of the number.
+- **A · Gliederung (`STRUCTURE`, id `gliederung`, chosen by Dev):** More
+  structure inside each capsule: a dark header rail with a vertical Reiter
+  capsule and the name, then the value zone with a big number in reading ink
+  and a smaller unit in the accent colour. The capsules stand without lines
+  below them, separated only by spacing (no divider, no glass step). Name
+  16.5–19 px, number 42–58 px, unit 52 % of the number.
 - **B · Kompakt (`COMPACT`, id `kompakt`):** Calmer and denser: capsules
   closer to the round rim, bigger values (4 values: 64 px, 5–6 values: 46 px),
   less padding (8 px inside), flat glass without glow and without highlight

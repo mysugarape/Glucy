@@ -137,7 +137,7 @@ class QuickTileFrameTests {
         variants.forEach { variant ->
             val last = QuickTileFrame.cells(5, variant).last()
             val middle = (last.left + last.right) / 2f
-            assertEquals("$variant fifth value is centred", 0.5f, middle, 0.0001f)
+            assertTrue("$variant fifth value is centred", abs(middle - 0.5f) < 0.0001f)
         }
     }
 

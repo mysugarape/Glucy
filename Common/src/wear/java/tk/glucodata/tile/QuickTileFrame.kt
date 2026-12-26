@@ -13,7 +13,7 @@ import kotlin.math.sqrt
  * rows are styled: structure, compact calm, or contrast and depth.
  */
 internal enum class QuickTileVariant(val id: String) {
-    /** Header rail, engraved divider, split number/unit and a shelf under each row. */
+    /** Header rail, split number/unit value zone and clear spacing, no lines. */
     STRUCTURE("gliederung"),
 
     /** Etagen pulled close to the rim: bigger values, smaller gaps, calm glass. */

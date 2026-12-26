@@ -42,10 +42,14 @@ class QuickAddTileLibraryTests(unittest.TestCase):
             "QuickTileFrame.header()", "QuickTileFrame.cellRows(values.size, variant)",
             "QuickAddTileConfig.formatValue(value)", "QuickTileVariant.STRUCTURE",
             "QuickTileVariant.COMPACT", "QuickTileVariant.DEPTH",
-            "drawStructureCell(", "drawCompactCell(", "drawDepthCell(", "drawRowShelf(",
+            "drawStructureCell(", "drawCompactCell(", "drawDepthCell(",
             "drawGlassRect(", "drawMarkerCapsule(",
         ):
             self.assertIn(needle, bitmap)
+        # Gliederung stands without strokes below the capsules.
+        self.assertNotIn("drawRowShelf", bitmap)
+        self.assertNotIn("Engraved divider", bitmap)
+        self.assertNotIn("bandBottom + 1.4f", bitmap)
         # Readable text per variant: large values and clear labels.
         self.assertIn("textSize = 16.4f * s", bitmap)
         self.assertIn("val labelBase = if (rows <= 2) 19f else 16.5f", bitmap)
@@ -145,6 +149,7 @@ class QuickAddTileLibraryTests(unittest.TestCase):
             "QuickTileSettingsScreen", "QuickAddActivity", "NaN",
             "Etagen", "Gliederung", "Kompakt", "Tiefe", "QuickTileVariant",
             "Trefferfläche", "aktive Kapsel", "Vorschau", "Preview",
+            "ohne Linien",
             "glucy-schnellwahl-kachel-lklwym-preview.freebuff.site",
         ):
             self.assertIn(needle, doc)

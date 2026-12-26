@@ -22,8 +22,8 @@ import tk.glucodata.glucosecomplication.bundledFaceTypeface
  * field with dot raster and wave lines, a glass header pill, and the four to
  * six fixed values as glass capsules on the "Etagen" layout (two columns whose
  * row widths follow the round rim). Three switchable design variants share
- * that layout ([QuickTileVariant]): "Gliederung" with header rail, divider and
- * shelf steps; "Kompakt" close to the rim with large calm values; "Tiefe" with
+ * that layout ([QuickTileVariant]): "Gliederung" with header rail and split
+ * value zone; "Kompakt" close to the rim with large calm values; "Tiefe" with
  * deep shadows, strong rim and a highlighted active capsule. Insulin capsules
  * use the chrome blue, carb capsules the amber of the ring; the big value stays
  * in reading ink. All capsules fit inside the round tile with clear, separate
@@ -168,12 +168,7 @@ internal fun wellenQuickTileBitmap(
     val rows = QuickTileFrame.cellRows(values.size, variant)
     val rowCount = if (values.size <= 4) 2 else 3
     var slot = 0
-    rows.forEachIndexed { rowIndex, rowCells ->
-        if (variant == QuickTileVariant.STRUCTURE) {
-            rows.getOrNull(rowIndex + 1)?.let { nextRow ->
-                drawRowShelf(canvas, rowCells, nextRow, width, height, s)
-            }
-        }
+    rows.forEach { rowCells ->
         rowCells.forEach { cell ->
             val value = values.getOrNull(slot)
             if (value != null) {
@@ -197,44 +192,8 @@ internal fun wellenQuickTileBitmap(
     return image
 }
 
-// Dark glass step under a row of capsules, with a bright front edge.
-private fun drawRowShelf(
-    canvas: Canvas,
-    row: List<QuickTileFrame.Cell>,
-    nextRow: List<QuickTileFrame.Cell>,
-    width: Int,
-    height: Int,
-    s: Float,
-) {
-    val left = row.minOf { it.left } * width
-    val right = row.maxOf { it.right } * width
-    val bottom = row.maxOf { it.bottom } * height
-    val nextTop = nextRow.minOf { it.top } * height
-    val gap = nextTop - bottom
-    if (gap <= 4f * s) return
-    val shelfHeight = gap * 0.58f
-    val shelfTop = bottom + gap * 0.16f
-    val inset = 12f * s
-    val rect = RectF(left + inset, shelfTop, right - inset, shelfTop + shelfHeight)
-    val radius = shelfHeight / 2f
-    canvas.drawRoundRect(rect, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        shader = LinearGradient(
-            rect.left, rect.top, rect.left, rect.bottom,
-            intArrayOf(0xE00E2238.toInt(), 0xF503060C.toInt()),
-            floatArrayOf(0f, 1f), Shader.TileMode.CLAMP,
-        )
-    })
-    canvas.drawRoundRect(rect, radius, radius,
-        strokePaint(WellenDesign.CHROME, 0.9f * s).apply { alpha = 86 })
-    canvas.drawLine(
-        rect.left + radius, rect.top + 1.1f * s,
-        rect.right - radius, rect.top + 1.1f * s,
-        strokePaint(WellenDesign.GLASS_EDGE, 1.15f * s, Paint.Cap.ROUND).apply { alpha = 130 },
-    )
-}
-
-// Variant A "Gliederung": header rail with marker and name, engraved divider,
-// big number with smaller accent unit, and a shelf step between rows.
+// Variant A "Gliederung": header rail with marker and name, big number with
+// smaller accent unit.
 private fun drawStructureCell(
     canvas: Canvas,
     bounds: RectF,
@@ -259,18 +218,6 @@ private fun drawStructureCell(
     canvas.clipPath(clip)
     canvas.drawRect(bounds.left, bounds.top, bounds.right, bandBottom, fillPaint(0x9906121F.toInt()))
     canvas.restore()
-
-    // Engraved divider: bright hairline with a dark shadow underneath.
-    canvas.drawLine(
-        bounds.left + 13f * s, bandBottom,
-        bounds.right - 13f * s, bandBottom,
-        strokePaint(WellenDesign.GLASS_EDGE, 1f * s).apply { alpha = 72 },
-    )
-    canvas.drawLine(
-        bounds.left + 13f * s, bandBottom + 1.4f * s,
-        bounds.right - 13f * s, bandBottom + 1.4f * s,
-        strokePaint(0xFF03060C.toInt(), 1.2f * s).apply { alpha = 130 },
-    )
 
     // Header rail: vertical Reiter tab and the name beside it.
     val railY = bounds.top + bandHeight / 2f
