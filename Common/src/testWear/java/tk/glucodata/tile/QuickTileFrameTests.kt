@@ -143,7 +143,15 @@ class QuickTileFrameTests {
 
     @Test fun headerPillFitsTheRoundTopAboveTheFirstCapsule() {
         val header = QuickTileFrame.header()
-        checkInsideRound(header, "header")
+        // The pill is drawn with 13.5 px round corners; the bounding box corner
+        // may touch the rim while the drawn corner arcs stay inside.
+        val cornerRadius = 13.5f / 450f
+        val pillCore = QuickTileFrame.Cell(
+            header.left + cornerRadius, header.top + cornerRadius,
+            header.right - cornerRadius, header.bottom - cornerRadius,
+        )
+        assertTrue("header pill stays inside the round tile",
+            maxCornerRadius(pillCore) + cornerRadius <= 0.5f)
         assertTrue("header is centred", abs((header.left + header.right) / 2f - 0.5f) < 0.001f)
         variants.forEach { variant ->
             counts.forEach { count ->
