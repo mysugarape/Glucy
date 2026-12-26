@@ -45,10 +45,10 @@ class QuickTileFrameTests {
                 cells.forEachIndexed { index, cell ->
                     checkInsideRound(cell, "$variant/$count cell $index")
                     val hit = hits[index]
-                    assertTrue("$variant/$count hit $index contains its button",
+                    assertTrue("$variant/$count hit $index contains its capsule",
                         hit.left <= cell.left + 0.0001f && hit.top <= cell.top + 0.0001f &&
                             hit.right >= cell.right - 0.0001f && hit.bottom >= cell.bottom - 0.0001f)
-                    assertTrue("$variant/$count hit $index is larger than its button",
+                    assertTrue("$variant/$count hit $index is larger than its capsule",
                         hit.right - hit.left > cell.right - cell.left &&
                             hit.bottom - hit.top > cell.bottom - cell.top)
                     checkInsideRound(hit, "$variant/$count hit $index")
@@ -62,7 +62,11 @@ class QuickTileFrameTests {
             counts.forEach { count ->
                 QuickTileFrame.cells(count, variant).forEachIndexed { index, cell ->
                     assertTrue("$variant/$count cell $index corners must stay off the rim",
-                        maxCornerRadius(cell) <= 0.475f)
+                        maxCornerRadius(cell) <= 0.485f)
+                }
+                QuickTileFrame.hits(count, variant).forEachIndexed { index, hit ->
+                    assertTrue("$variant/$count hit $index corners must stay inside the tile",
+                        maxCornerRadius(hit) <= 0.495f)
                 }
             }
         }
@@ -83,16 +87,21 @@ class QuickTileFrameTests {
         }
     }
 
-    @Test fun hitRowsFollowValueOrderAndFitTheTile() {
+    @Test fun rowsFollowValueOrderAndKeepAGap() {
         variants.forEach { variant ->
             counts.forEach { count ->
+                val cells = QuickTileFrame.cells(count, variant)
                 val hits = QuickTileFrame.hits(count, variant)
                 val rows = QuickTileFrame.hitRows(count, variant)
+                val cellRows = QuickTileFrame.cellRows(count, variant)
                 assertEquals("$variant/$count hit rows keep value order", hits, rows.flatten())
-                val expectedRows = if (variant == QuickTileVariant.LIST) count else if (count <= 4) 2 else 3
+                assertEquals("$variant/$count cell rows keep value order", cells, cellRows.flatten())
+                val expectedRows = if (count <= 4) 2 else 3
                 assertEquals("$variant/$count hit row count", expectedRows, rows.size)
+                assertEquals("$variant/$count cell rows match hit rows",
+                    rows.map { it.size }, cellRows.map { it.size })
                 rows.forEachIndexed { rowIndex, row ->
-                    assertTrue("$variant/$count row $rowIndex holds one or two buttons", row.size in 1..2)
+                    assertTrue("$variant/$count row $rowIndex holds one or two capsules", row.size in 1..2)
                     assertTrue("$variant/$count row $rowIndex shares a top edge",
                         row.all { abs(it.top - row.first().top) < 0.0001f })
                     val next = rows.getOrNull(rowIndex + 1)
@@ -105,33 +114,40 @@ class QuickTileFrameTests {
         }
     }
 
-    @Test fun variantsUseDifferentLayouts() {
+    @Test fun allVariantsStayOnTheEtagenLayout() {
         counts.forEach { count ->
-            val stack = QuickTileFrame.cells(count, QuickTileVariant.STACKS)
-            val buttons = QuickTileFrame.cells(count, QuickTileVariant.BUTTONS)
-            val list = QuickTileFrame.cells(count, QuickTileVariant.LIST)
-            assertNotEquals(stack, buttons)
-            assertNotEquals(stack, list)
-            assertNotEquals(buttons, list)
+            val base = QuickTileFrame.cells(count, QuickTileVariant.STRUCTURE)
+            val depth = QuickTileFrame.cells(count, QuickTileVariant.DEPTH)
+            val compact = QuickTileFrame.cells(count, QuickTileVariant.COMPACT)
+            assertEquals("structure and depth share the Etagen grid", base, depth)
+            assertNotEquals("compact uses its own tighter grid", base, compact)
         }
-        assertEquals(listOf("etagen", "knoepfe", "zeilen"), QuickTileVariant.entries.map { it.id })
+        val base = QuickTileFrame.cells(6, QuickTileVariant.STRUCTURE)
+        val compact = QuickTileFrame.cells(6, QuickTileVariant.COMPACT)
+        assertTrue("compact rows are taller",
+            compact[0].bottom - compact[0].top > base[0].bottom - base[0].top)
+        assertTrue("compact middle row reaches wider",
+            compact[2].right - compact[2].left > base[2].right - base[2].left)
+        assertTrue("compact capsules sit closer to the rim",
+            maxCornerRadius(compact[0]) > maxCornerRadius(base[0]))
+        assertEquals(listOf("gliederung", "kompakt", "tiefe"), QuickTileVariant.entries.map { it.id })
     }
 
     @Test fun fifthValueIsCentredInItsRow() {
-        listOf(QuickTileVariant.STACKS, QuickTileVariant.BUTTONS).forEach { variant ->
+        variants.forEach { variant ->
             val last = QuickTileFrame.cells(5, variant).last()
             val middle = (last.left + last.right) / 2f
             assertEquals("$variant fifth value is centred", 0.5f, middle, 0.0001f)
         }
     }
 
-    @Test fun headerPillFitsTheRoundTopAboveTheFirstButton() {
+    @Test fun headerPillFitsTheRoundTopAboveTheFirstCapsule() {
         val header = QuickTileFrame.header()
         checkInsideRound(header, "header")
         assertTrue("header is centred", abs((header.left + header.right) / 2f - 0.5f) < 0.001f)
         variants.forEach { variant ->
             counts.forEach { count ->
-                assertTrue("$variant/$count header sits above the first button",
+                assertTrue("$variant/$count header sits above the first capsule",
                     header.bottom < QuickTileFrame.cells(count, variant).first().top)
                 assertTrue("$variant/$count header sits above the first hit area",
                     header.bottom < QuickTileFrame.hits(count, variant).first().top)
@@ -145,6 +161,7 @@ class QuickTileFrameTests {
         assertEquals(QuickTileFrame.cells(6, active), QuickTileFrame.cells(6))
         assertEquals(QuickTileFrame.hits(6, active), QuickTileFrame.hits(6))
         assertEquals(QuickTileFrame.hitRows(6, active), QuickTileFrame.hitRows(6))
+        assertEquals(QuickTileFrame.cellRows(6, active), QuickTileFrame.cellRows(6))
     }
 
     @Test fun versionChangesWithTheBitmap() {

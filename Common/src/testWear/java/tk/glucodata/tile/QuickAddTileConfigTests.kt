@@ -43,4 +43,16 @@ class QuickAddTileConfigTests {
         assertTrue(insulin.endsWith(" U"))
         assertEquals("40 g", QuickAddTileConfig.formatAmount(40f, WearJournalSync.TYPE_CARBS))
     }
+
+    @Test fun activeIndexFindsTheLastLoggedValue() {
+        val values = listOf(
+            QuickTileValue("a", "NovoRapid", 4f, WearJournalSync.TYPE_INSULIN),
+            QuickTileValue("b", "Apfel", 15f, WearJournalSync.TYPE_CARBS),
+            QuickTileValue("c", "Brot", 40f, WearJournalSync.TYPE_CARBS),
+        )
+        assertEquals(2, QuickAddTileConfig.activeIndexIn(values, "c"))
+        assertEquals(-1, QuickAddTileConfig.activeIndexIn(values, "gone"))
+        assertEquals(-1, QuickAddTileConfig.activeIndexIn(values, null))
+        assertEquals(-1, QuickAddTileConfig.activeIndexIn(values, " "))
+    }
 }

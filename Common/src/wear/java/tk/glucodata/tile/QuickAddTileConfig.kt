@@ -30,6 +30,7 @@ data class QuickTileValue(
 object QuickAddTileConfig {
     private const val PREFS = "wear_quick_add_tile"
     private const val KEY_VALUES = "values"
+    private const val KEY_ACTIVE = "active"
     private const val SEP = '\u001F'
     const val MIN = 4
     const val MAX = 6
@@ -124,9 +125,26 @@ object QuickAddTileConfig {
     }
 
     fun reset(context: Context?) {
-        runCatching { prefs(context)?.edit()?.remove(KEY_VALUES)?.apply() }
+        runCatching {
+            prefs(context)?.edit()?.remove(KEY_VALUES)?.remove(KEY_ACTIVE)?.apply()
+        }
         QuickTileService.update()
     }
+
+    /** Remembers the value logged last so the tile can highlight it. */
+    fun markActive(context: Context?, id: String) {
+        runCatching { prefs(context)?.edit()?.putString(KEY_ACTIVE, id)?.apply() }
+        QuickTileService.update()
+    }
+
+    /** Index of the value logged last, or -1 when none is stored. */
+    fun activeIndex(context: Context? = Applic.app): Int {
+        val id = runCatching { prefs(context)?.getString(KEY_ACTIVE, null) }.getOrNull()
+        return activeIndexIn(values(context), id)
+    }
+
+    internal fun activeIndexIn(items: List<QuickTileValue>, id: String?): Int =
+        if (id.isNullOrBlank()) -1 else items.indexOfFirst { it.id == id }
 
     private fun store(context: Context?, items: List<QuickTileValue>) {
         runCatching { prefs(context)?.edit()?.putString(KEY_VALUES, encodeValues(items))?.apply() }

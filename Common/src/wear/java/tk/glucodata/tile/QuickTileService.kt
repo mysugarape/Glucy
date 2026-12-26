@@ -22,11 +22,12 @@ import tk.glucodata.R
 
 /**
  * Swipeable quick-add tile in the "Glucy Wellen" design: four to six fixed
- * values as glass buttons on the night-blue field, one tap logs a value
- * through the journal outbox. The buttons use the active layout variant of
- * [QuickTileFrame] (two-column capsules, round buttons or one-column bars).
- * The glass header pill opens the editor where the insulin type and amount or
- * a food from the phone libraries are chosen.
+ * values as glass capsules on the "Etagen" layout (two columns whose row
+ * widths follow the round rim), one tap logs a value through the journal
+ * outbox. The capsules use the active design variant of [QuickTileFrame]
+ * (Gliederung, Kompakt or Tiefe). The glass header pill opens the editor
+ * where the insulin type and amount or a food from the phone libraries are
+ * chosen.
  */
 class QuickTileService : TileService() {
 
@@ -105,6 +106,7 @@ class QuickTileService : TileService() {
         val size = QuickTileFrame.size(widthDp, heightDp, dpi)
         val header = app.getString(R.string.quick_tile_header)
         val variant = QuickTileFrame.variant
+        val activeIndex = QuickAddTileConfig.activeIndex(app)
         val bitmap = runCatching {
             wellenQuickTileBitmap(
                 widthPx = size.widthPx,
@@ -113,6 +115,7 @@ class QuickTileService : TileService() {
                 values = values,
                 typeface = app.resources.getFont(R.font.ibm_plex_sans_var),
                 variant = variant,
+                activeIndex = activeIndex,
             )
         }.onFailure { Log.stack(LOG_ID, "render", it) }.getOrNull() ?: return Frame()
         return Frame(bitmap.toPng(), bitmap.width, bitmap.height, values.size, variant)

@@ -13,7 +13,6 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.ConscryptMode
 import org.robolectric.annotation.GraphicsMode
 import tk.glucodata.WearJournalSync
-import kotlin.math.hypot
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = android.app.Application::class)
@@ -31,36 +30,40 @@ class WellenQuickTileBitmapTests {
 
     private fun render(
         list: List<QuickTileValue> = values(),
-        variant: QuickTileVariant = QuickTileVariant.STACKS,
-    ): Bitmap = wellenQuickTileBitmap(450, 450, "SCHNELL EINTRAGEN", list, Typeface.DEFAULT, variant)
+        variant: QuickTileVariant = QuickTileVariant.STRUCTURE,
+        activeIndex: Int = -1,
+    ): Bitmap = wellenQuickTileBitmap(450, 450, "SCHNELL EINTRAGEN", list, Typeface.DEFAULT, variant, activeIndex)
 
     private fun cellInk(
         image: Bitmap,
         cell: QuickTileFrame.Cell,
-        variant: QuickTileVariant,
         match: (Int, Int, Int) -> Boolean,
     ): Int {
         var count = 0
-        val left = cell.left * image.width
-        val right = cell.right * image.width
-        val top = cell.top * image.height
-        val bottom = cell.bottom * image.height
-        val cx = (left + right) / 2f
-        val cy = (top + bottom) / 2f
-        // Round buttons are sampled inside the disc, away from the glass rim.
-        val discRadius = (right - left) * 0.39f
-        for (y in top.toInt() until bottom.toInt()) for (x in left.toInt() until right.toInt()) {
-            if (variant == QuickTileVariant.BUTTONS) {
-                if (hypot(x - cx, y - cy) > discRadius) continue
-            } else if (x < left + 12 || x > right - 12 || y < top + 12 || y > bottom - 12) {
-                continue
-            }
+        val left = (cell.left * image.width).toInt() + 12
+        val right = (cell.right * image.width).toInt() - 12
+        val top = (cell.top * image.height).toInt() + 12
+        val bottom = (cell.bottom * image.height).toInt() - 12
+        for (y in top until bottom) for (x in left until right) {
             val pixel = image.getPixel(x, y)
             if (Color.alpha(pixel) > 150 &&
                 match(Color.red(pixel), Color.green(pixel), Color.blue(pixel))
             ) count++
         }
         return count
+    }
+
+    private fun cellBrightness(image: Bitmap, cell: QuickTileFrame.Cell): Long {
+        var total = 0L
+        val left = (cell.left * image.width).toInt() + 2
+        val right = (cell.right * image.width).toInt() - 2
+        val top = (cell.top * image.height).toInt() + 2
+        val bottom = (cell.bottom * image.height).toInt() - 2
+        for (y in top until bottom) for (x in left until right) {
+            val pixel = image.getPixel(x, y)
+            total += Color.red(pixel) + Color.green(pixel) + Color.blue(pixel)
+        }
+        return total
     }
 
     private fun opaquePixels(image: Bitmap): Int {
@@ -79,7 +82,7 @@ class WellenQuickTileBitmapTests {
             // Opaque night-blue field inside the round display, transparent corners.
             assertEquals(255, Color.alpha(image.getPixel(8, 225)))
             assertEquals(0, Color.alpha(image.getPixel(0, 0)))
-            assertTrue("$variant must render field and glass buttons", opaquePixels(image) > 8_000)
+            assertTrue("$variant must render field and glass capsules", opaquePixels(image) > 8_000)
             image.recycle()
         }
     }
@@ -100,18 +103,18 @@ class WellenQuickTileBitmapTests {
         variants.forEach { variant ->
             val image = render(variant = variant)
             val cells = QuickTileFrame.cells(4, variant)
-            val insulin0 = cellInk(image, cells[0], variant, chrome)
-            val carbs0 = cellInk(image, cells[1], variant, amber)
-            val insulin1 = cellInk(image, cells[2], variant, chrome)
-            val carbs1 = cellInk(image, cells[3], variant, amber)
-            assertTrue("$variant insulin buttons carry chrome ink: $insulin0/$insulin1",
+            val insulin0 = cellInk(image, cells[0], chrome)
+            val carbs0 = cellInk(image, cells[1], amber)
+            val insulin1 = cellInk(image, cells[2], chrome)
+            val carbs1 = cellInk(image, cells[3], amber)
+            assertTrue("$variant insulin capsules carry chrome ink: $insulin0/$insulin1",
                 insulin0 > 30 && insulin1 > 30)
-            assertTrue("$variant carb buttons carry amber ink: $carbs0/$carbs1",
+            assertTrue("$variant carb capsules carry amber ink: $carbs0/$carbs1",
                 carbs0 > 30 && carbs1 > 30)
-            assertTrue("$variant carb button must not carry insulin ink",
-                cellInk(image, cells[1], variant, chrome) < 10)
-            assertTrue("$variant insulin button must not carry carb ink",
-                cellInk(image, cells[0], variant, amber) < 10)
+            assertTrue("$variant carb capsule must not carry insulin ink",
+                cellInk(image, cells[1], chrome) < 10)
+            assertTrue("$variant insulin capsule must not carry carb ink",
+                cellInk(image, cells[0], amber) < 10)
             image.recycle()
         }
     }
@@ -129,15 +132,34 @@ class WellenQuickTileBitmapTests {
         }
     }
 
-    @Test fun variantsRenderDistinctLayouts() {
-        val stack = render(variant = QuickTileVariant.STACKS)
-        val buttons = render(variant = QuickTileVariant.BUTTONS)
-        val list = render(variant = QuickTileVariant.LIST)
-        assertFalse("stacks and buttons must differ", stack.sameAs(buttons))
-        assertFalse("stacks and list must differ", stack.sameAs(list))
-        assertFalse("buttons and list must differ", buttons.sameAs(list))
-        stack.recycle()
-        buttons.recycle()
-        list.recycle()
+    @Test fun variantsRenderDistinctDesigns() {
+        val structure = render(variant = QuickTileVariant.STRUCTURE)
+        val compact = render(variant = QuickTileVariant.COMPACT)
+        val depth = render(variant = QuickTileVariant.DEPTH)
+        assertFalse("structure and compact must differ", structure.sameAs(compact))
+        assertFalse("structure and depth must differ", structure.sameAs(depth))
+        assertFalse("compact and depth must differ", compact.sameAs(depth))
+        structure.recycle()
+        compact.recycle()
+        depth.recycle()
+    }
+
+    @Test fun depthHighlightsTheActiveCapsule() {
+        val inactive = render(variant = QuickTileVariant.DEPTH)
+        val active = render(variant = QuickTileVariant.DEPTH, activeIndex = 1)
+        assertFalse("active capsule must change the tile", inactive.sameAs(active))
+        val cell = QuickTileFrame.cells(4, QuickTileVariant.DEPTH)[1]
+        assertTrue("active capsule must be brighter",
+            cellBrightness(active, cell) > cellBrightness(inactive, cell) + 2000L)
+        inactive.recycle()
+        active.recycle()
+    }
+
+    @Test fun otherVariantsIgnoreTheActiveCapsule() {
+        val a = render(variant = QuickTileVariant.STRUCTURE)
+        val b = render(variant = QuickTileVariant.STRUCTURE, activeIndex = 1)
+        assertTrue("structure keeps its look independent of the active value", a.sameAs(b))
+        a.recycle()
+        b.recycle()
     }
 }

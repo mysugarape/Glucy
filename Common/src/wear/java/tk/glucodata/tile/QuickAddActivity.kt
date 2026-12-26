@@ -28,6 +28,9 @@ class QuickAddActivity : Activity() {
         val value = QuickTileConfigLookup.value(this, slot)
         if (value != null) {
             val ok = runCatching { QuickAddTileConfig.createEntry(value) }.getOrDefault(false)
+            if (ok) {
+                runCatching { QuickAddTileConfig.markActive(this, value.id) }
+            }
             val message = if (ok) {
                 getString(
                     R.string.quick_tile_added,

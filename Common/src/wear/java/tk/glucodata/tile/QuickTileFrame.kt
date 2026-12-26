@@ -7,16 +7,20 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
-/** Layout variants of the quick-add tile; one switch selects the active one. */
+/**
+ * Design variants built on the chosen "Etagen" layout. All three share the
+ * two-column rows whose widths follow the round rim; they differ in how the
+ * rows are styled: structure, compact calm, or contrast and depth.
+ */
 internal enum class QuickTileVariant(val id: String) {
-    /** Two columns of glass capsules; row widths follow the round rim. */
-    STACKS("etagen"),
+    /** Header rail, engraved divider, split number/unit and a shelf under each row. */
+    STRUCTURE("gliederung"),
 
-    /** Round glass buttons in two columns; spacing follows the round rim. */
-    BUTTONS("knoepfe"),
+    /** Etagen pulled close to the rim: bigger values, smaller gaps, calm glass. */
+    COMPACT("kompakt"),
 
-    /** One column of horizontal glass bars; widths follow the round rim. */
-    LIST("zeilen"),
+    /** Deep shadows, strong rim and a clearly highlighted active capsule. */
+    DEPTH("tiefe"),
 }
 
 /**
@@ -25,9 +29,10 @@ internal enum class QuickTileVariant(val id: String) {
  *
  * All shapes are laid out in the 450 px design space of the watch face
  * (centre 225, 225; radius 225) and stored as fractions of the tile image.
- * The buttons stay inside a 212 px safe radius, so their corners never touch
- * the round rim. Hit areas are the button shapes plus a small margin; they
- * never overlap, so every tap lands on exactly one value.
+ * The Etagen buttons stay inside a 212 px safe radius, the compact rows inside
+ * 217 px, so their corners never touch the round rim. Hit areas are the button
+ * shapes plus a small margin; they never overlap, so every tap lands on
+ * exactly one value.
  */
 internal object QuickTileFrame {
     private const val FALLBACK_SCREEN_DP = 192
@@ -37,7 +42,9 @@ internal object QuickTileFrame {
     private const val SIDE = 450f
     private const val CENTER = 225f
     private const val SAFE_RADIUS = 212f
+    private const val COMPACT_SAFE_RADIUS = 217f
     private const val GAP_X = 13.5f
+    private const val COMPACT_GAP_X = 9f
 
     // Glass header pill above the first row; tapping it opens the editor.
     private const val HEADER_LEFT = 0.25f
@@ -46,7 +53,7 @@ internal object QuickTileFrame {
     private const val HEADER_BOTTOM = 0.135f
 
     /** Active layout; change this one value to switch the quick-add tile. */
-    var variant: QuickTileVariant = QuickTileVariant.STACKS
+    var variant: QuickTileVariant = QuickTileVariant.STRUCTURE
 
     data class Size(val widthPx: Int, val heightPx: Int)
 
@@ -62,46 +69,30 @@ internal object QuickTileFrame {
         return Size(maxOf(width, 1), maxOf(height, 1))
     }
 
-    /** Drawn button shapes of [variant] for [count] values, in value order. */
+    /** Drawn capsule shapes of [variant] for [count] values, in value order. */
     fun cells(count: Int, variant: QuickTileVariant = this.variant): List<Cell> {
         val n = count.coerceIn(QuickAddTileConfig.MIN, QuickAddTileConfig.MAX)
-        return when (variant) {
-            QuickTileVariant.STACKS -> stackCells(n)
-            QuickTileVariant.BUTTONS -> buttonCells(n)
-            QuickTileVariant.LIST -> listCells(n)
-        }
+        return etagenCells(n, compact = variant == QuickTileVariant.COMPACT)
     }
 
-    /** Clickable areas in value order; each one contains its drawn button. */
+    /** Clickable areas in value order; each one contains its drawn capsule. */
     fun hits(count: Int, variant: QuickTileVariant = this.variant): List<Cell> {
         val n = count.coerceIn(QuickAddTileConfig.MIN, QuickAddTileConfig.MAX)
         val cells = cells(n, variant)
-        return when (variant) {
-            QuickTileVariant.STACKS -> {
-                val gapY = if (n <= 4) 20.25f else 13.5f
-                cells.map { expand(it, GAP_X * 0.28f, gapY * 0.28f) }
-            }
-            QuickTileVariant.BUTTONS -> cells.map { expand(it, 1.5f, 1.5f) }
-            QuickTileVariant.LIST -> {
-                val gapY = listGap(n)
-                cells.map { expand(it, 4f, gapY / 2f - 2f) }
-            }
+        if (variant == QuickTileVariant.COMPACT) {
+            return cells.map { expand(it, 2f, 2f) }
         }
+        val gapY = if (n <= 4) 20.25f else 13.5f
+        return cells.map { expand(it, GAP_X * 0.28f, gapY * 0.28f) }
     }
 
+    /** Drawn capsules grouped into rows, in value order. */
+    fun cellRows(count: Int, variant: QuickTileVariant = this.variant): List<List<Cell>> =
+        groupRows(cells(count, variant))
+
     /** Clickable areas grouped into rows, ready for the tile layout. */
-    fun hitRows(count: Int, variant: QuickTileVariant = this.variant): List<List<Cell>> {
-        val rows = ArrayList<MutableList<Cell>>()
-        for (hit in hits(count, variant)) {
-            val current = rows.lastOrNull()
-            if (current != null && abs(current.first().top - hit.top) < 0.0001f) {
-                current += hit
-            } else {
-                rows += mutableListOf(hit)
-            }
-        }
-        return rows
-    }
+    fun hitRows(count: Int, variant: QuickTileVariant = this.variant): List<List<Cell>> =
+        groupRows(hits(count, variant))
 
     /** Header pill bounds as fractions of the tile image; opens the quick-tile editor. */
     fun header(): Cell = Cell(HEADER_LEFT, HEADER_TOP, HEADER_RIGHT, HEADER_BOTTOM)
@@ -113,14 +104,34 @@ internal object QuickTileFrame {
     }
 
     // Two columns of glass capsules. Row widths follow the round rim; the last
-    // odd value is a centred capsule in its own row.
-    private fun stackCells(n: Int): List<Cell> {
+    // odd value is a centred capsule in its own row. The compact variant pulls
+    // the grid closer to the rim with smaller gaps and larger capsules.
+    private fun etagenCells(n: Int, compact: Boolean): List<Cell> {
         val rows = if (n <= 4) 2 else 3
-        val top = if (rows == 2) 85.5f else 83.25f
-        val bottom = if (rows == 2) 380.25f else 382.5f
-        val gapY = if (rows == 2) 20.25f else 13.5f
+        val top = if (compact) {
+            if (rows == 2) 80f else 78f
+        } else {
+            if (rows == 2) 85.5f else 83.25f
+        }
+        val bottom = if (compact) {
+            if (rows == 2) 386f else 388f
+        } else {
+            if (rows == 2) 380.25f else 382.5f
+        }
+        val gapY = if (compact) {
+            if (rows == 2) 11f else 8f
+        } else {
+            if (rows == 2) 20.25f else 13.5f
+        }
+        val gapX = if (compact) COMPACT_GAP_X else GAP_X
         val rowHeight = (bottom - top - gapY * (rows - 1)) / rows
-        val maxRowWidth = if (rows == 2) 315f else 324f
+        val maxRowWidth = if (compact) {
+            if (rows == 2) 340f else 348f
+        } else {
+            if (rows == 2) 315f else 324f
+        }
+        val singleWidth = if (compact) 196f else 189f
+        val safeRadius = if (compact) COMPACT_SAFE_RADIUS else SAFE_RADIUS
         val result = ArrayList<Cell>(n)
         for (index in 0 until n) {
             val row = index / 2
@@ -128,74 +139,38 @@ internal object QuickTileFrame {
             val rowTop = top + row * (rowHeight + gapY)
             val rowBottom = rowTop + rowHeight
             if (index == n - 1 && n % 2 == 1) {
-                result += fraction(CENTER - 94.5f, rowTop, CENTER + 94.5f, rowBottom)
+                result += fraction(CENTER - singleWidth / 2f, rowTop, CENTER + singleWidth / 2f, rowBottom)
             } else {
-                val rowWidth = fitWidth(rowTop, rowBottom, maxRowWidth)
-                val cellWidth = (rowWidth - GAP_X) / 2f
-                val left = CENTER - rowWidth / 2f + col * (cellWidth + GAP_X)
+                val rowWidth = fitWidth(rowTop, rowBottom, maxRowWidth, safeRadius)
+                val cellWidth = (rowWidth - gapX) / 2f
+                val left = CENTER - rowWidth / 2f + col * (cellWidth + gapX)
                 result += fraction(left, rowTop, left + cellWidth, rowBottom)
             }
         }
         return result
     }
 
-    // Round glass buttons in two columns. Four values use two rows of large
-    // discs; five and six use three rows whose outer rows sit closer together
-    // so the cluster follows the round rim.
-    private fun buttonCells(n: Int): List<Cell> {
-        if (n == 4) {
-            val radius = 65f
-            val centers = listOf(153f to 153f, 297f to 153f, 153f to 297f, 297f to 297f)
-            return centers.map { (cx, cy) -> disc(cx, cy, radius) }
+    // Groups cells with the same top edge into rows (one or two per row).
+    private fun groupRows(items: List<Cell>): List<List<Cell>> {
+        val rows = ArrayList<MutableList<Cell>>()
+        for (item in items) {
+            val current = rows.lastOrNull()
+            if (current != null && abs(current.first().top - item.top) < 0.0001f) {
+                current += item
+            } else {
+                rows += mutableListOf(item)
+            }
         }
-        val radius = 51.5f
-        val centers = if (n == 5) {
-            listOf(
-                165f to 132f, 285f to 132f,
-                151f to 243f, 299f to 243f,
-                225f to 354f,
-            )
-        } else {
-            listOf(
-                169f to 132f, 281f to 132f,
-                151f to 243f, 299f to 243f,
-                169f to 354f, 281f to 354f,
-            )
-        }
-        return centers.map { (cx, cy) -> disc(cx, cy, radius) }
-    }
-
-    // One column of horizontal glass bars; every row spans the widest chord
-    // that still leaves a rim margin, capped for a calm silhouette.
-    private fun listCells(n: Int): List<Cell> {
-        val top = 83.25f
-        val bottom = 384.75f
-        val gapY = listGap(n)
-        val rowHeight = (bottom - top - gapY * (n - 1)) / n
-        return (0 until n).map { index ->
-            val rowTop = top + index * (rowHeight + gapY)
-            val rowBottom = rowTop + rowHeight
-            val rowWidth = fitWidth(rowTop, rowBottom, 333f)
-            fraction(CENTER - rowWidth / 2f, rowTop, CENTER + rowWidth / 2f, rowBottom)
-        }
-    }
-
-    private fun listGap(n: Int): Float = when {
-        n <= 4 -> 13.5f
-        n == 5 -> 11.7f
-        else -> 9.9f
+        return rows
     }
 
     // Widest rectangle that fits into the safe circle between rowTop and
-    // rowBottom: both outer corners stay on or inside SAFE_RADIUS.
-    private fun fitWidth(rowTop: Float, rowBottom: Float, maxWidth: Float): Float {
+    // rowBottom: both outer corners stay on or inside the safe radius.
+    private fun fitWidth(rowTop: Float, rowBottom: Float, maxWidth: Float, safeRadius: Float): Float {
         val far = maxOf(abs(rowTop - CENTER), abs(rowBottom - CENTER))
-        if (far >= SAFE_RADIUS) return 0f
-        return min(maxWidth, 2f * sqrt(SAFE_RADIUS * SAFE_RADIUS - far * far))
+        if (far >= safeRadius) return 0f
+        return min(maxWidth, 2f * sqrt(safeRadius * safeRadius - far * far))
     }
-
-    private fun disc(cx: Float, cy: Float, radius: Float): Cell =
-        fraction(cx - radius, cy - radius, cx + radius, cy + radius)
 
     private fun fraction(left: Float, top: Float, right: Float, bottom: Float): Cell =
         Cell(left / SIDE, top / SIDE, right / SIDE, bottom / SIDE)

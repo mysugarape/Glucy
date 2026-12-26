@@ -38,24 +38,30 @@ class QuickAddTileLibraryTests(unittest.TestCase):
             "WellenDesign.FIELD_TOP", "WellenDesign.FIELD_MID", "WellenDesign.FIELD_DEEP",
             "WellenDesign.CHROME", "WellenDesign.HIGH", "WellenDesign.GLASS_TOP",
             "WellenDesign.GLASS_BOTTOM", "WellenDesign.PILL_SURFACE", "WellenDesign.IN_RANGE",
-            "bundledFaceTypeface", "BlurMaskFilter", "QuickTileFrame.header()",
-            "QuickTileFrame.cells(values.size, variant)",
-            "QuickAddTileConfig.formatValue(value)", "QuickTileVariant.STACKS",
-            "QuickTileVariant.BUTTONS", "QuickTileVariant.LIST",
-            "drawStackCell(", "drawButtonCell(", "drawListRow(",
+            "WellenDesign.DIM", "bundledFaceTypeface", "BlurMaskFilter",
+            "QuickTileFrame.header()", "QuickTileFrame.cellRows(values.size, variant)",
+            "QuickAddTileConfig.formatValue(value)", "QuickTileVariant.STRUCTURE",
+            "QuickTileVariant.COMPACT", "QuickTileVariant.DEPTH",
+            "drawStructureCell(", "drawCompactCell(", "drawDepthCell(", "drawRowShelf(",
+            "drawGlassRect(", "drawMarkerCapsule(",
         ):
             self.assertIn(needle, bitmap)
-        # Tile text is readable at watch size: header, label and value are large.
+        # Readable text per variant: large values and clear labels.
         self.assertIn("textSize = 16.4f * s", bitmap)
-        self.assertIn("val labelBase = if (rows <= 2) 19f else 17f", bitmap)
-        self.assertIn("textSize = (if (rows <= 2) 56f else 40f) * s", bitmap)
-        self.assertIn("textSize = diameter * 0.165f", bitmap)
-        self.assertIn("textSize = diameter * 0.33f", bitmap)
-        self.assertIn("(rowHeight * 0.36f).coerceIn(15f * s, 20f * s)", bitmap)
-        self.assertIn("(rowHeight * 0.62f).coerceIn(26f * s, 40f * s)", bitmap)
+        self.assertIn("val labelBase = if (rows <= 2) 19f else 16.5f", bitmap)
+        self.assertIn("val numberBase = if (rows <= 2) 58f else 42f", bitmap)
+        self.assertIn("textSize = numberBase * 0.52f * s", bitmap)
+        self.assertIn("textSize = (if (rows <= 2) 64f else 46f) * s", bitmap)
+        self.assertIn("textSize = 15.5f * s", bitmap)
+        self.assertIn("letterSpacing = 0.03f", bitmap)
+        self.assertIn("textSize = (if (rows <= 2) 58f else 42f) * s", bitmap)
         self.assertIn("textScaleX = 0.90f", bitmap)
+        self.assertIn("activeIndex: Int = -1", bitmap)
+        self.assertIn("drawMarkerCapsule(", bitmap)
         self.assertIn("wellenQuickTileBitmap(", service)
         self.assertIn("variant = variant", service)
+        self.assertIn("activeIndex = activeIndex", service)
+        self.assertIn("QuickAddTileConfig.activeIndex(app)", service)
         self.assertIn("QuickTileFrame.header()", service)
         self.assertIn("QuickTileFrame.hitRows(frame.count, frame.variant)", service)
         self.assertIn("QuickAddActivity.SLOT_EDITOR", service)
@@ -64,24 +70,44 @@ class QuickAddTileLibraryTests(unittest.TestCase):
             self.assertNotIn(old, service)
             self.assertNotIn(old, bitmap)
 
-    def test_three_switchable_layout_variants_share_the_frame_geometry(self):
+    def test_three_switchable_etagen_variants_share_the_frame_geometry(self):
         frame = read("Common/src/wear/java/tk/glucodata/tile/QuickTileFrame.kt")
         for needle in (
-            "enum class QuickTileVariant", 'STACKS("etagen")', 'BUTTONS("knoepfe")',
-            'LIST("zeilen")', "var variant: QuickTileVariant",
+            "enum class QuickTileVariant", 'STRUCTURE("gliederung")', 'COMPACT("kompakt")',
+            'DEPTH("tiefe")', "var variant: QuickTileVariant",
             "fun cells(count: Int, variant: QuickTileVariant = this.variant)",
             "fun hits(count: Int, variant: QuickTileVariant = this.variant)",
+            "fun cellRows(count: Int, variant: QuickTileVariant = this.variant)",
             "fun hitRows(count: Int, variant: QuickTileVariant = this.variant)",
-            "fun fitWidth(", "SAFE_RADIUS", "fun stackCells(", "fun buttonCells(",
-            "fun listCells(", "fun expand(",
+            "fun etagenCells(n: Int, compact: Boolean)", "COMPACT_SAFE_RADIUS",
+            "fun fitWidth(", "fun groupRows(", "fun expand(",
         ):
             self.assertIn(needle, frame)
+        self.assertNotIn("buttonCells", frame)
+        self.assertNotIn("listCells", frame)
+        self.assertIn("QuickTileVariant.STRUCTURE", frame)
+        self.assertIn("QuickTileVariant.COMPACT", frame)
+        self.assertIn("var variant: QuickTileVariant = QuickTileVariant.STRUCTURE", frame)
         service = read("Common/src/wear/java/tk/glucodata/tile/QuickTileService.kt")
         self.assertIn("val variant: QuickTileVariant = QuickTileFrame.variant", service)
         self.assertIn("val variant = QuickTileFrame.variant", service)
         self.assertIn("QuickTileFrame.hitRows(frame.count, frame.variant)", service)
         self.assertIn('.setId("quick$index")', service)
         self.assertIn("QuickAddActivity.EXTRA_SLOT to", service)
+
+    def test_active_capsule_remembers_the_last_logged_value(self):
+        config = read("Common/src/wear/java/tk/glucodata/tile/QuickAddTileConfig.kt")
+        for needle in (
+            'private const val KEY_ACTIVE = "active"', "fun markActive(context: Context?, id: String)",
+            "fun activeIndex(context: Context? = Applic.app): Int",
+            "internal fun activeIndexIn(items: List<QuickTileValue>, id: String?): Int",
+            ".remove(KEY_ACTIVE)", "QuickTileService.update()",
+        ):
+            self.assertIn(needle, config)
+        activity = read("Common/src/wear/java/tk/glucodata/tile/QuickAddActivity.kt")
+        self.assertIn("QuickAddTileConfig.markActive(this, value.id)", activity)
+        self.assertLess(activity.index("QuickAddTileConfig.createEntry(value)"),
+                        activity.index("QuickAddTileConfig.markActive(this, value.id)"))
 
     def test_header_opens_the_editor_and_cells_log_with_one_tap(self):
         activity = read("Common/src/wear/java/tk/glucodata/tile/QuickAddActivity.kt")
@@ -117,8 +143,9 @@ class QuickAddTileLibraryTests(unittest.TestCase):
             "## Deutsch", "## English", "Insulinbibliothek", "Lebensmittelbibliothek",
             "WearJournalSync", "presetId", "QuickTileService", "WellenDesign",
             "QuickTileSettingsScreen", "QuickAddActivity", "NaN",
-            "Etagen", "Knöpfe", "Zeilen", "QuickTileVariant", "Trefferfläche",
-            "Vorschau", "Preview", "glucy-schnellwahl-kachel-lklwym-preview.freebuff.site",
+            "Etagen", "Gliederung", "Kompakt", "Tiefe", "QuickTileVariant",
+            "Trefferfläche", "aktive Kapsel", "Vorschau", "Preview",
+            "glucy-schnellwahl-kachel-lklwym-preview.freebuff.site",
         ):
             self.assertIn(needle, doc)
 
