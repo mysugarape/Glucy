@@ -34,15 +34,50 @@ sechs feste Werte fest und trägt sie weiter mit einem kurzen Tipp ein.
 - **Design:** Wie Ziffernblatt und Glukose-Kachel: nachtblaues Rundfeld mit
   Lichtschein, Punktraster und Wellenlinien (`WellenDesign`). Oben eine
   Glas-Pille mit Mint-Punkt und der Beschriftung „Schnell eintragen“.
-- **Fuge-Glas-Kacheln:** Jeder feste Wert sitzt in einer Glas-Kachel mit
-  Glasverlauf, Lichtkante und Fuge. Eine kleine Reiter-Kapsel mit Kern und
-  Schein markiert die Spalte: Blau (`CHROME`) für Insulin, Amber (`HIGH`) für
-  Kohlenhydrate. Label in der Akzentfarbe, großer Wert in der Lese-Farbe.
-  Die Beschriftung ist deutlich größer als in der ersten Fassung: Kopf-Pille
-  mit 16,4er-Schrift, Name mit 16–18er-Schrift und der Wert mit Einheit mit
-  40–56er-Schrift (leicht schmaler gesetzt, damit Menge und Einheit in die
-  Kachel passen). Gerendert wird in `WellenQuickTileBitmap.kt`
-  (450er-Designraum, auf die Kachelgröße skaliert).
+- **Glas-Buttons:** Jeder feste Wert ist ein Glas-Button mit Glasverlauf,
+  Lichtkante und Fuge. Eine kleine Reiter-Kapsel mit Kern und Schein markiert
+  den Wert: Blau (`CHROME`) für Insulin, Amber (`HIGH`) für Kohlenhydrate.
+  Label in der Akzentfarbe, großer Wert in der Lese-Farbe. Die Beschriftung
+  bleibt groß (Kopf-Pille 16,4er-Schrift, Name 15–21er-Schrift, Wert mit
+  Einheit 26–56er-Schrift, leicht schmaler gesetzt). Gerendert wird in
+  `WellenQuickTileBitmap.kt` (450er-Designraum, auf die Kachelgröße skaliert).
+
+### Drei Layout-Varianten (umschaltbar)
+
+Devs Rückmeldung: Die Funktion geht, aber die Buttons und ihre Anordnung
+passten nicht sauber in die runde Kachel. Hintergrund, Farben, Glasflächen,
+Reiter-Kapsel und Kopf-Pille bleiben; neu sind Button-Form, Anordnung und
+Trefferflächen. Alle drei Varianten liegen im selben Code und lassen sich mit
+einer Zeile umschalten: `QuickTileFrame.variant` in `QuickTileFrame.kt`
+(Enum `QuickTileVariant`). Gesetzt ist vorerst `STACKS` (Etagen); nach Devs
+Wahl wird die gewählte Variante als Standard gesetzt und die Wear-App gebaut.
+
+- **Geometrie:** Alle Buttons liegen im 450er-Designraum und bleiben innerhalb
+  eines sicheren Radius von 212 px, also mit Abstand zum runden Rand. Die
+  Trefferflächen sind Button-Form plus schmaler Rand und überlappen nie.
+  `QuickTileFrame.hitRows(...)` liefert dieselben Flächen als Zeilen für das
+  Kachel-Layout in `QuickTileService`, damit Bild und Tippziele deckungsgleich
+  sind. Jede Variante trägt 4, 5 und 6 Werte.
+- **A · Etagen (`STACKS`, id `etagen`):** Zwei Spalten Glas-Kapseln. 4 Werte
+  in 2 Reihen, 5–6 Werte in 3 Reihen; bei 5 liegt der letzte Wert mittig.
+  Jede Reihe wird so breit, wie es der runde Rand zulässt (oben und unten
+  schmaler). Name oben (17–19 px), Wert unten (40–56 px). Die ganze Kapsel
+  plus Rand ist antippbar.
+- **B · Knöpfe (`BUTTONS`, id `knoepfe`):** Runde Glas-Buttons mit Kapsel,
+  Name (17–21 px) und Wert (34–43 px) innen. 4 Werte in 2×2 großen Knöpfen
+  (130 px), 5 Werte als 2–2–1, 6 Werte in 3 Reihen mit außen engeren Knöpfen
+  (103 px), sodass der Kranz dem Kreis folgt. Antippbar ist das ganze Quadrat
+  um den Knopf, also auch die Ecken neben der Glasscheibe.
+- **C · Zeilen (`LIST`, id `zeilen`):** Eine Spalte Glas-Balken, 4 bis 6
+  Zeilen untereinander. Die Breite folgt dem Kreis (Mitte 333 px, oben und
+  unten schmaler). Senkrechte Reiter-Kapsel links, Name links (15–20 px) und
+  Wert rechts (26–40 px) auf einer Linie. Die ganze Zeile plus kleiner Rand
+  ist antippbar.
+- **Vorschau:** https://glucy-schnellwahl-kachel-lklwym-preview.freebuff.site
+  zeigt die drei Layouts nebeneinander mit Umschalter für 4, 5 und 6 Werte,
+  Schalter für die Trefferflächen und Tipp-Test. Die Seite ist ein
+  HTML-Nachbau des Kotlin-Renderers (gleiche Maße, Farben und Trefferflächen),
+  kein Screenshot von der Uhr.
 - **Kurzer Tipp:** Ein Tipp auf eine Glas-Kachel startet wie bisher
   `QuickAddActivity`, die den Wert sofort in die Journal-Warteschlange legt
   und eine kurze Bestätigung zeigt. Insulinwerte tragen ihre `presetId`
@@ -97,14 +132,51 @@ still logs them with one short tap.
 - **Design:** Like the watch face and glucose tile: round night-blue field with
   halo, dot raster and wave lines (`WellenDesign`). On top a glass pill with a
   mint dot and the "Quick add" label.
-- **Fuge glass tiles:** Each fixed value sits in a glass tile with glass
-  gradient, light edge and joint. A small Reiter capsule with core and glow
-  marks the column: chrome blue for insulin, amber for carbs. Label in the
-  accent colour, big value in reading ink. The text is clearly larger than in
-  the first version: header pill at 16.4 px, name at 16–18 px and the value
-  with unit at 40–56 px (set slightly narrower so amount and unit fit the
-  tile). Drawn in `WellenQuickTileBitmap.kt` (450 px design space, scaled to
-  the tile size).
+- **Glass buttons:** Each fixed value is a glass button with glass gradient,
+  light edge and joint. A small Reiter capsule with core and glow marks the
+  value: chrome blue (`CHROME`) for insulin, amber (`HIGH`) for carbs. Label
+  in the accent colour, big value in reading ink. Text stays large (header
+  pill 16.4 px, name 15–21 px, value with unit 26–56 px, set slightly
+  narrower). Drawn in `WellenQuickTileBitmap.kt` (450 px design space, scaled
+  to the tile size).
+
+### Three layout variants (switchable)
+
+Dev's feedback: the function works, but the buttons and their arrangement did
+not fit cleanly into the round tile. Background, colours, glass surfaces,
+Reiter capsule and header pill stay; button shape, arrangement and hit areas
+are new. All three variants live in the same code and switch with one line:
+`QuickTileFrame.variant` in `QuickTileFrame.kt` (enum `QuickTileVariant`).
+`STACKS` (Etagen) is set for now; after Dev's choice the picked variant
+becomes the default and the Wear app gets built.
+
+- **Geometry:** All buttons live in the 450 px design space and stay inside a
+  212 px safe radius, so they keep a margin to the round rim. Hit areas are
+  the button shape plus a small margin and never overlap.
+  `QuickTileFrame.hitRows(...)` returns the same areas as rows for the tile
+  layout in `QuickTileService`, so image and tap targets match. Every variant
+  supports 4, 5 and 6 values.
+- **A · Etagen (`STACKS`, id `etagen`):** Two columns of glass capsules. Four
+  values in 2 rows, five or six in 3 rows; with five the last value is
+  centred. Every row is as wide as the round rim allows (narrower top and
+  bottom). Name on top (17–19 px), value below (40–56 px). The whole capsule
+  plus margin is tappable.
+- **B · Knöpfe (`BUTTONS`, id `knoepfe`):** Round glass buttons with capsule,
+  name (17–21 px) and value (34–43 px) inside. Four values in a 2×2 grid of
+  large buttons (130 px), five as 2–2–1, six in 3 rows with outer buttons
+  closer together (103 px) so the cluster follows the circle. The whole
+  square around a button is tappable, including the corners beside the glass
+  disc.
+- **C · Zeilen (`LIST`, id `zeilen`):** One column of glass bars, 4 to 6 rows
+  stacked. Width follows the circle (middle 333 px, narrower top and bottom).
+  Vertical Reiter capsule on the left, name on the left (15–20 px) and value
+  on the right (26–40 px) on one line. The whole row plus a small margin is
+  tappable.
+- **Preview:** https://glucy-schnellwahl-kachel-lklwym-preview.freebuff.site
+  shows the three layouts side by side with a 4, 5, 6 value switcher, a hit
+  area toggle and a tap test. The page is an HTML replica of the Kotlin
+  renderer (same sizes, colours and hit areas), not a screenshot from the
+  watch.
 - **Short tap:** A tap on a glass tile starts `QuickAddActivity` as before,
   which puts the value straight into the journal outbox and shows a short
   confirmation. Insulin values carry their `presetId`, so the phone links the

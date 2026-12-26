@@ -22,9 +22,11 @@ import tk.glucodata.R
 
 /**
  * Swipeable quick-add tile in the "Glucy Wellen" design: four to six fixed
- * values as Fuge glass tiles on the night-blue field, one tap logs a value
- * through the journal outbox. The glass header pill opens the editor where the
- * insulin type and amount or a food from the phone libraries are chosen.
+ * values as glass buttons on the night-blue field, one tap logs a value
+ * through the journal outbox. The buttons use the active layout variant of
+ * [QuickTileFrame] (two-column capsules, round buttons or one-column bars).
+ * The glass header pill opens the editor where the insulin type and amount or
+ * a food from the phone libraries are chosen.
  */
 class QuickTileService : TileService() {
 
@@ -33,6 +35,7 @@ class QuickTileService : TileService() {
         val widthPx: Int = 0,
         val heightPx: Int = 0,
         val count: Int = 0,
+        val variant: QuickTileVariant = QuickTileFrame.variant,
     ) {
         val version = QuickTileFrame.version(png)
     }
@@ -101,6 +104,7 @@ class QuickTileService : TileService() {
         val dpi = density.takeIf { it.isFinite() && it > 0f } ?: 2f
         val size = QuickTileFrame.size(widthDp, heightDp, dpi)
         val header = app.getString(R.string.quick_tile_header)
+        val variant = QuickTileFrame.variant
         val bitmap = runCatching {
             wellenQuickTileBitmap(
                 widthPx = size.widthPx,
@@ -108,9 +112,10 @@ class QuickTileService : TileService() {
                 headerText = header,
                 values = values,
                 typeface = app.resources.getFont(R.font.ibm_plex_sans_var),
+                variant = variant,
             )
         }.onFailure { Log.stack(LOG_ID, "render", it) }.getOrNull() ?: return Frame()
-        return Frame(bitmap.toPng(), bitmap.width, bitmap.height, values.size)
+        return Frame(bitmap.toPng(), bitmap.width, bitmap.height, values.size, variant)
     }
 
     private fun layout(
@@ -171,7 +176,7 @@ class QuickTileService : TileService() {
             )
             .build()
 
-        val cells = QuickTileFrame.cells(frame.count)
+        val hitRows = QuickTileFrame.hitRows(frame.count, frame.variant)
         val column = LayoutElementBuilders.Column.Builder()
             .setWidth(expand())
             .setHeight(expand())
@@ -180,23 +185,23 @@ class QuickTileService : TileService() {
                 ModifiersBuilders.Modifiers.Builder()
                     .setPadding(
                         ModifiersBuilders.Padding.Builder()
-                            .setTop(dp((cells.firstOrNull()?.top ?: 0.2f) * heightDp))
+                            .setTop(dp((hitRows.firstOrNull()?.firstOrNull()?.top ?: 0.2f) * heightDp))
                             .build(),
                     )
                     .build(),
             )
-        val gapY = if (cells.size > 2) cells[2].top - cells[0].bottom else 0f
-        val gapX = if (cells.size > 1) cells[1].left - cells[0].right else 0f
-        cells.chunked(2).forEachIndexed { rowIndex, rowCells ->
+        var slot = 0
+        hitRows.forEachIndexed { rowIndex, rowCells ->
             val row = LayoutElementBuilders.Row.Builder()
-            rowCells.forEachIndexed { colIndex, cell ->
-                val index = cells.indexOf(cell)
-                val cellWidth = (cell.right - cell.left) * widthDp
-                val cellHeight = (cell.bottom - cell.top) * heightDp
+            rowCells.forEachIndexed { colIndex, hit ->
+                val hitWidth = (hit.right - hit.left) * widthDp
+                val hitHeight = (hit.bottom - hit.top) * heightDp
+                val index = slot
+                slot++
                 row.addContent(
                     LayoutElementBuilders.Box.Builder()
-                        .setWidth(dp(cellWidth))
-                        .setHeight(dp(cellHeight))
+                        .setWidth(dp(hitWidth))
+                        .setHeight(dp(hitHeight))
                         .addContent(
                             LayoutElementBuilders.Spacer.Builder()
                                 .setWidth(expand())
@@ -223,23 +228,31 @@ class QuickTileService : TileService() {
                         )
                         .build(),
                 )
-                if (colIndex < rowCells.lastIndex) {
-                    row.addContent(
-                        LayoutElementBuilders.Spacer.Builder()
-                            .setWidth(dp(gapX * widthDp))
-                            .setHeight(dp(1f))
-                            .build(),
-                    )
+                val next = rowCells.getOrNull(colIndex + 1)
+                if (next != null) {
+                    val gapX = (next.left - hit.right) * widthDp
+                    if (gapX > 0.01f) {
+                        row.addContent(
+                            LayoutElementBuilders.Spacer.Builder()
+                                .setWidth(dp(gapX))
+                                .setHeight(dp(1f))
+                                .build(),
+                        )
+                    }
                 }
             }
             column.addContent(row.build())
-            if (rowIndex < (cells.size - 1) / 2) {
-                column.addContent(
-                    LayoutElementBuilders.Spacer.Builder()
-                        .setWidth(dp(1f))
-                        .setHeight(dp(gapY * heightDp))
-                        .build(),
-                )
+            val nextRow = hitRows.getOrNull(rowIndex + 1)?.firstOrNull()
+            if (nextRow != null) {
+                val gapY = (nextRow.top - rowCells.first().bottom) * heightDp
+                if (gapY > 0.01f) {
+                    column.addContent(
+                        LayoutElementBuilders.Spacer.Builder()
+                            .setWidth(dp(1f))
+                            .setHeight(dp(gapY))
+                            .build(),
+                    )
+                }
             }
         }
 

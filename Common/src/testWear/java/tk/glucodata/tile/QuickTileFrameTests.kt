@@ -4,75 +4,147 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.abs
 import kotlin.math.hypot
 
 class QuickTileFrameTests {
-    @Test fun gridStaysInsideARoundSurface() {
-        val density = 2f
-        val screenDp = 192f
-        val size = QuickTileFrame.size(192, 192, density)
-        QuickTileFrame.cells(6).forEach { cell ->
-            val corners = listOf(
-                cell.left to cell.top,
-                cell.right to cell.top,
-                cell.left to cell.bottom,
-                cell.right to cell.bottom,
-            )
-            corners.forEach { (x, y) ->
-                val dx = (x - 0.5f) * size.widthPx / density
-                val dy = (y - 0.5f) * size.heightPx / density
-                assertTrue("corner (${x},${y}) must fit the round tile", hypot(dx, dy) <= screenDp / 2f + 1f)
+    private val variants = QuickTileVariant.entries
+    private val counts = listOf(4, 5, 6)
+
+    private fun checkInsideRound(cell: QuickTileFrame.Cell, label: String) {
+        val corners = listOf(
+            cell.left to cell.top,
+            cell.right to cell.top,
+            cell.left to cell.bottom,
+            cell.right to cell.bottom,
+        )
+        corners.forEach { (x, y) ->
+            val dx = x - 0.5f
+            val dy = y - 0.5f
+            assertTrue("$label corner ($x,$y) must fit the round tile", hypot(dx, dy) <= 0.5f)
+        }
+    }
+
+    private fun maxCornerRadius(cell: QuickTileFrame.Cell): Float {
+        val corners = listOf(
+            cell.left to cell.top,
+            cell.right to cell.top,
+            cell.left to cell.bottom,
+            cell.right to cell.bottom,
+        )
+        return corners.maxOf { (x, y) -> hypot(x - 0.5f, y - 0.5f) }
+    }
+
+    @Test fun allVariantsStayInsideARoundSurface() {
+        variants.forEach { variant ->
+            counts.forEach { count ->
+                val cells = QuickTileFrame.cells(count, variant)
+                val hits = QuickTileFrame.hits(count, variant)
+                assertEquals("$variant/$count cells", count, cells.size)
+                assertEquals("$variant/$count hits", count, hits.size)
+                cells.forEachIndexed { index, cell ->
+                    checkInsideRound(cell, "$variant/$count cell $index")
+                    val hit = hits[index]
+                    assertTrue("$variant/$count hit $index contains its button",
+                        hit.left <= cell.left + 0.0001f && hit.top <= cell.top + 0.0001f &&
+                            hit.right >= cell.right - 0.0001f && hit.bottom >= cell.bottom - 0.0001f)
+                    assertTrue("$variant/$count hit $index is larger than its button",
+                        hit.right - hit.left > cell.right - cell.left &&
+                            hit.bottom - hit.top > cell.bottom - cell.top)
+                    checkInsideRound(hit, "$variant/$count hit $index")
+                }
             }
         }
     }
 
-    @Test fun fourValuesUseTwoRowsAndSixUseThree() {
-        val four = QuickTileFrame.cells(4)
-        val six = QuickTileFrame.cells(6)
-        assertEquals(4, four.size)
-        assertEquals(6, six.size)
-        assertTrue("two rows are taller", four[0].bottom - four[0].top > six[0].bottom - six[0].top)
-        assertEquals(four[0].top, four[1].top, 0.0001f)
-        assertEquals(six[0].top, six[1].top, 0.0001f)
-        assertTrue("third row exists for six values", six[4].top > six[0].bottom)
+    @Test fun buttonsKeepAClearRimMargin() {
+        variants.forEach { variant ->
+            counts.forEach { count ->
+                QuickTileFrame.cells(count, variant).forEachIndexed { index, cell ->
+                    assertTrue("$variant/$count cell $index corners must stay off the rim",
+                        maxCornerRadius(cell) <= 0.475f)
+                }
+            }
+        }
+    }
+
+    @Test fun hitAreasDoNotOverlap() {
+        variants.forEach { variant ->
+            counts.forEach { count ->
+                val hits = QuickTileFrame.hits(count, variant)
+                for (i in hits.indices) for (j in i + 1 until hits.size) {
+                    val a = hits[i]
+                    val b = hits[j]
+                    val overlap = a.left < b.right - 0.0001f && b.left < a.right - 0.0001f &&
+                        a.top < b.bottom - 0.0001f && b.top < a.bottom - 0.0001f
+                    assertTrue("$variant/$count hits $i and $j overlap", !overlap)
+                }
+            }
+        }
+    }
+
+    @Test fun hitRowsFollowValueOrderAndFitTheTile() {
+        variants.forEach { variant ->
+            counts.forEach { count ->
+                val hits = QuickTileFrame.hits(count, variant)
+                val rows = QuickTileFrame.hitRows(count, variant)
+                assertEquals("$variant/$count hit rows keep value order", hits, rows.flatten())
+                val expectedRows = if (variant == QuickTileVariant.LIST) count else if (count <= 4) 2 else 3
+                assertEquals("$variant/$count hit row count", expectedRows, rows.size)
+                rows.forEachIndexed { rowIndex, row ->
+                    assertTrue("$variant/$count row $rowIndex holds one or two buttons", row.size in 1..2)
+                    assertTrue("$variant/$count row $rowIndex shares a top edge",
+                        row.all { abs(it.top - row.first().top) < 0.0001f })
+                    val next = rows.getOrNull(rowIndex + 1)
+                    if (next != null) {
+                        assertTrue("$variant/$count rows $rowIndex and ${rowIndex + 1} keep a gap",
+                            next.first().top > row.first().bottom)
+                    }
+                }
+            }
+        }
+    }
+
+    @Test fun variantsUseDifferentLayouts() {
+        counts.forEach { count ->
+            val stack = QuickTileFrame.cells(count, QuickTileVariant.STACKS)
+            val buttons = QuickTileFrame.cells(count, QuickTileVariant.BUTTONS)
+            val list = QuickTileFrame.cells(count, QuickTileVariant.LIST)
+            assertNotEquals(stack, buttons)
+            assertNotEquals(stack, list)
+            assertNotEquals(buttons, list)
+        }
+        assertEquals(listOf("etagen", "knoepfe", "zeilen"), QuickTileVariant.entries.map { it.id })
     }
 
     @Test fun fifthValueIsCentredInItsRow() {
-        val five = QuickTileFrame.cells(5)
-        val last = five.last()
-        val middle = (last.left + last.right) / 2f
-        assertEquals(0.5f, middle, 0.0001f)
+        listOf(QuickTileVariant.STACKS, QuickTileVariant.BUTTONS).forEach { variant ->
+            val last = QuickTileFrame.cells(5, variant).last()
+            val middle = (last.left + last.right) / 2f
+            assertEquals("$variant fifth value is centred", 0.5f, middle, 0.0001f)
+        }
     }
 
-    @Test fun cellsDoNotOverlap() {
-        val cells = QuickTileFrame.cells(6)
-        for (i in cells.indices) {
-            for (j in i + 1 until cells.size) {
-                val a = cells[i]
-                val b = cells[j]
-                val overlap = a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
-                assertTrue("cells $i and $j overlap", !overlap)
+    @Test fun headerPillFitsTheRoundTopAboveTheFirstButton() {
+        val header = QuickTileFrame.header()
+        checkInsideRound(header, "header")
+        assertTrue("header is centred", abs((header.left + header.right) / 2f - 0.5f) < 0.001f)
+        variants.forEach { variant ->
+            counts.forEach { count ->
+                assertTrue("$variant/$count header sits above the first button",
+                    header.bottom < QuickTileFrame.cells(count, variant).first().top)
+                assertTrue("$variant/$count header sits above the first hit area",
+                    header.bottom < QuickTileFrame.hits(count, variant).first().top)
             }
         }
     }
 
-    @Test fun headerPillFitsTheRoundTopAboveTheFirstRow() {
-        val density = 2f
-        val screenDp = 192f
-        val size = QuickTileFrame.size(192, 192, density)
-        val header = QuickTileFrame.header()
-        listOf(
-            header.left to header.top,
-            header.right to header.top,
-            header.left to header.bottom,
-            header.right to header.bottom,
-        ).forEach { (x, y) ->
-            val dx = (x - 0.5f) * size.widthPx / density
-            val dy = (y - 0.5f) * size.heightPx / density
-            assertTrue("header corner (${x},${y}) must fit the round tile", hypot(dx, dy) <= screenDp / 2f + 1f)
-        }
-        assertTrue("header sits above the first cell", header.bottom < QuickTileFrame.cells(4).first().top)
-        assertTrue("header is centred", kotlin.math.abs((header.left + header.right) / 2f - 0.5f) < 0.001f)
+    @Test fun defaultLayoutUsesTheActiveVariant() {
+        val active = QuickTileFrame.variant
+        assertTrue(QuickTileVariant.entries.contains(active))
+        assertEquals(QuickTileFrame.cells(6, active), QuickTileFrame.cells(6))
+        assertEquals(QuickTileFrame.hits(6, active), QuickTileFrame.hits(6))
+        assertEquals(QuickTileFrame.hitRows(6, active), QuickTileFrame.hitRows(6))
     }
 
     @Test fun versionChangesWithTheBitmap() {
