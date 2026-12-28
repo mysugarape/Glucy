@@ -25,9 +25,9 @@ import tk.glucodata.R
  * values as glass capsules on the "Etagen" layout (two columns whose row
  * widths follow the round rim), one tap logs a value through the journal
  * outbox. The capsules use the active design variant of [QuickTileFrame]
- * (Gliederung, Kompakt or Tiefe). The glass header pill opens the editor
- * where the insulin type and amount or a food from the phone libraries are
- * chosen.
+ * (Gliederung, Kompakt or Tiefe). The glass header pill opens the manual
+ * quick entry where an insulin type or carbs is chosen and the amount is set
+ * with the crown. The fixed values are edited in Settings, Quick-add tile.
  */
 class QuickTileService : TileService() {
 
@@ -167,7 +167,7 @@ class QuickTileService : TileService() {
                                             ComponentName(this, QuickAddActivity::class.java),
                                             mapOf<String, ActionBuilders.AndroidExtra>(
                                                 QuickAddActivity.EXTRA_SLOT to
-                                                    ActionBuilders.intExtra(QuickAddActivity.SLOT_EDITOR),
+                                                    ActionBuilders.intExtra(QuickAddActivity.SLOT_ENTRY),
                                             ),
                                         ),
                                     )

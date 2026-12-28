@@ -46,7 +46,7 @@ internal object QuickTileFrame {
     private const val GAP_X = 13.5f
     private const val COMPACT_GAP_X = 9f
 
-    // Glass header pill above the first row; tapping it opens the editor.
+    // Glass header pill above the first row; tapping it opens the manual entry.
     private const val HEADER_LEFT = 0.25f
     private const val HEADER_RIGHT = 0.75f
     private const val HEADER_TOP = 0.065f
@@ -94,7 +94,7 @@ internal object QuickTileFrame {
     fun hitRows(count: Int, variant: QuickTileVariant = this.variant): List<List<Cell>> =
         groupRows(hits(count, variant))
 
-    /** Header pill bounds as fractions of the tile image; opens the quick-tile editor. */
+    /** Header pill bounds as fractions of the tile image; opens the manual quick entry. */
     fun header(): Cell = Cell(HEADER_LEFT, HEADER_TOP, HEADER_RIGHT, HEADER_BOTTOM)
 
     fun version(png: ByteArray?): String {

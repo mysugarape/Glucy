@@ -45,8 +45,25 @@ sechs feste Werte fest und trägt sie weiter mit einem kurzen Tipp ein.
   mit, damit das Handy die Dosis der Insulinart zuordnet (inklusive
   IOB-Kurve). Die Werte liegen lokal auf der Uhr und funktionieren auch
   ohne Handy in der Nähe (Outbox).
-- **Kopf antippen:** Ein Tipp auf die Kopf-Pille öffnet die Bearbeitung
-  (Route `quicktile`) in der App.
+- **Kopf antippen:** Ein Tipp auf die Kopf-Pille öffnet den manuellen
+  Eintrag (Route `quickadd`). Die festen Werte werden weiter unter
+  Einstellungen → Schnell-Kachel bearbeitet.
+
+### Manueller Eintrag (`QuickAddEntryScreen`)
+
+- **Auslöser:** Die Kopf-Pille der Kachel startet `QuickAddActivity` mit
+  `SLOT_ENTRY`; die Activity öffnet die Route `quickadd` in der App.
+- **Schritt 1:** Insulinart aus der Insulinbibliothek der Handy-App
+  (Favoriten zuerst) oder Kohlenhydrate. Ohne Insulinbibliothek gibt es
+  einen Eintrag „Insulin“ ohne Vorlagen-ID.
+- **Schritt 2:** Menge mit der Krone (Drehrad), den Tasten −/+ oder beidem:
+  0,5-U-Schritte von 0,5 bis 30 U beim Insulin, 5-g-Schritte von 5 bis
+  200 g bei Kohlenhydraten. „Speichern“ legt den Eintrag über dieselbe
+  Journal-Outbox (`WearJournalSync.sendAdd`) an; die Insulinart wird als
+  `presetId` mitgegeben.
+- **Krone und Zurück:** Die Krone ändert den Wert, sobald der Bildschirm
+  den Fokus hat. Der Zurück-Pfeil oder System-Zurück führt von Schritt 2
+  zurück zu Schritt 1. Die festen Werte der Kachel bleiben unverändert.
 
 ### Drei Etagen-Varianten (umschaltbar)
 
@@ -147,8 +164,24 @@ still logs them with one short tap.
   confirmation. Insulin values carry their `presetId`, so the phone links the
   dose to the insulin type (including the IOB curve). Values live on the watch
   and work without a phone nearby (outbox).
-- **Tap the header:** A tap on the header pill opens the editor (route
-  `quicktile`) in the app.
+- **Tap the header:** A tap on the header pill opens the manual entry
+  (route `quickadd`). The fixed values are still edited under Settings →
+  Quick-add tile.
+
+### Manual entry (`QuickAddEntryScreen`)
+
+- **Trigger:** The tile header pill starts `QuickAddActivity` with
+  `SLOT_ENTRY`; the activity opens the route `quickadd` in the app.
+- **Step 1:** Insulin type from the phone insulin library (favourites
+  first) or carbs. Without an insulin library a generic "Insulin" entry
+  without a preset id is offered.
+- **Step 2:** Amount with the crown (rotary input), the −/+ buttons or
+  both: 0.5 U steps from 0.5 to 30 U for insulin, 5 g steps from 5 to
+  200 g for carbs. Save writes one entry through the same journal outbox
+  (`WearJournalSync.sendAdd`); the insulin type is carried as `presetId`.
+- **Crown and back:** The crown changes the value while the screen has
+  focus. The back arrow or system back returns from step 2 to step 1. The
+  tile's fixed values stay unchanged.
 
 ### Three Etagen variants (switchable)
 

@@ -13,14 +13,15 @@ import tk.glucodata.ui.WearRoutes
  * Invisible one-tap receiver for the quick-add tile. The tile passes the cell
  * index, this activity logs that fixed value through the journal outbox and
  * finishes at once with a short confirmation toast. The header pill passes
- * [SLOT_EDITOR] instead and opens the quick-tile editor in the app.
+ * [SLOT_ENTRY] instead and opens the manual entry (type choice and crown
+ * amount dial) in the app.
  */
 class QuickAddActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val slot = intent?.getIntExtra(EXTRA_SLOT, -1) ?: -1
-        if (slot == SLOT_EDITOR) {
-            openEditor()
+        if (slot == SLOT_ENTRY) {
+            openEntry()
             finish()
             overridePendingTransition(0, 0)
             return
@@ -45,11 +46,11 @@ class QuickAddActivity : Activity() {
         overridePendingTransition(0, 0)
     }
 
-    private fun openEditor() {
+    private fun openEntry() {
         runCatching {
             startActivity(
                 Intent(this, MainActivity::class.java)
-                    .putExtra(PendingNavigation.EXTRA_ROUTE, WearRoutes.QUICK_TILE),
+                    .putExtra(PendingNavigation.EXTRA_ROUTE, WearRoutes.QUICK_ADD),
             )
         }
     }
@@ -57,8 +58,8 @@ class QuickAddActivity : Activity() {
     companion object {
         const val EXTRA_SLOT = "slot"
 
-        /** Slot marker for the header pill: open the editor instead of logging a value. */
-        const val SLOT_EDITOR = -2
+        /** Slot marker for the header pill: open the manual entry instead of logging a value. */
+        const val SLOT_ENTRY = -2
     }
 }
 

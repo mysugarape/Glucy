@@ -33,6 +33,7 @@ object WearRoutes {
     const val READINGS = "readings"
     const val SETTINGS = "settings"
     const val QUICK_TILE = "quicktile"
+    const val QUICK_ADD = "quickadd"
     const val EXCHANGE = "exchange"
     const val STATUS = "status"
     const val STATS = "stats"
@@ -58,6 +59,7 @@ internal fun wearRouteForExternal(requested: String): String? = when (requested)
     "calibrate", "calibrations" -> WearRoutes.CALIBRATIONS
     "exchange" -> WearRoutes.EXCHANGE
     WearRoutes.QUICK_TILE -> WearRoutes.QUICK_TILE
+    WearRoutes.QUICK_ADD -> WearRoutes.QUICK_ADD
     else -> null
 }
 
@@ -299,6 +301,9 @@ private fun WearNavContent(navController: androidx.navigation.NavHostController)
                 SettingsScreen(onOpenQuickTile = { navController.navigate(WearRoutes.QUICK_TILE) })
             }
             composable(WearRoutes.QUICK_TILE) { tk.glucodata.ui.screens.QuickTileSettingsScreen() }
+            composable(WearRoutes.QUICK_ADD) {
+                tk.glucodata.ui.screens.QuickAddEntryScreen(onDone = { navController.popBackStack() })
+            }
             composable(WearRoutes.STATUS) { tk.glucodata.ui.screens.StatusScreen() }
             composable(WearRoutes.STATS) { tk.glucodata.ui.screens.StatsScreen() }
             composable(WearRoutes.EXCHANGE) { ExchangeScreen() }

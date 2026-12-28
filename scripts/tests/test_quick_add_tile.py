@@ -68,7 +68,7 @@ class QuickAddTileLibraryTests(unittest.TestCase):
         self.assertIn("QuickAddTileConfig.activeIndex(app)", service)
         self.assertIn("QuickTileFrame.header()", service)
         self.assertIn("QuickTileFrame.hitRows(frame.count, frame.variant)", service)
-        self.assertIn("QuickAddActivity.SLOT_EDITOR", service)
+        self.assertIn("QuickAddActivity.SLOT_ENTRY", service)
         self.assertNotIn("QuickTileFrame.cells(frame.count)", service)
         for old in ("Halo glass cell", "Halo divider", "INSULIN_COLOR", "CARBS_COLOR", "drawBackdrop"):
             self.assertNotIn(old, service)
@@ -113,25 +113,49 @@ class QuickAddTileLibraryTests(unittest.TestCase):
         self.assertLess(activity.index("QuickAddTileConfig.createEntry(value)"),
                         activity.index("QuickAddTileConfig.markActive(this, value.id)"))
 
-    def test_header_opens_the_editor_and_cells_log_with_one_tap(self):
+    def test_header_opens_manual_entry_and_cells_log_with_one_tap(self):
         activity = read("Common/src/wear/java/tk/glucodata/tile/QuickAddActivity.kt")
-        self.assertIn("SLOT_EDITOR = -2", activity)
+        self.assertIn("SLOT_ENTRY = -2", activity)
         self.assertIn("PendingNavigation.EXTRA_ROUTE", activity)
-        self.assertIn("WearRoutes.QUICK_TILE", activity)
+        self.assertIn("WearRoutes.QUICK_ADD", activity)
         self.assertIn("QuickAddTileConfig.createEntry(value)", activity)
-        app = read("Common/src/wear/java/tk/glucodata/ui/WearApp.kt")
-        self.assertIn("WearRoutes.QUICK_TILE -> WearRoutes.QUICK_TILE", app)
-        self.assertIn("composable(WearRoutes.QUICK_TILE)", app)
         frame = read("Common/src/wear/java/tk/glucodata/tile/QuickTileFrame.kt")
         self.assertIn("fun header(): Cell", frame)
         self.assertIn("HEADER_LEFT", frame)
+        app = read("Common/src/wear/java/tk/glucodata/ui/WearApp.kt")
+        self.assertIn("WearRoutes.QUICK_ADD -> WearRoutes.QUICK_ADD", app)
+        self.assertIn("composable(WearRoutes.QUICK_ADD)", app)
+        self.assertIn("composable(WearRoutes.QUICK_TILE)", app)
+        self.assertIn("QuickAddEntryScreen", app)
 
+    def test_manual_entry_uses_the_crown_and_journal_outbox(self):
+        screen = read("Common/src/wear/java/tk/glucodata/ui/screens/QuickAddEntryScreen.kt")
+        for needle in (
+            "onRotaryScrollEvent", "rotaryAccum", "focusRequester", "focusable()",
+            "QuickAddEntry.adjust", "QuickAddEntry.start", "QuickAddEntry.createEntry",
+            "journal.presets", "WearJournalSync.requestSync()",
+            "WearJournalSync.TYPE_INSULIN", "WearJournalSync.TYPE_CARBS",
+            "LocalWearBackAction", "BackHandler", "R.string.save",
+        ):
+            self.assertIn(needle, screen)
+        helper = read("Common/src/wear/java/tk/glucodata/tile/QuickAddEntry.kt")
+        for needle in (
+            "INSULIN_STEP = 0.5f", "CARBS_STEP = 5f",
+            "INSULIN_MIN = 0.5f", "CARBS_MIN = 5f",
+            "INSULIN_MAX = 30f", "CARBS_MAX = 200f",
+            "fun adjust(", "WearJournalSync.sendAdd(",
+            "presetId = if (type == WearJournalSync.TYPE_INSULIN) presetId else 0L",
+        ):
+            self.assertIn(needle, helper)
     def test_strings_exist_in_english_and_german(self):
         keys = (
             "quick_tile_choose_insulin", "quick_tile_choose_food",
             "quick_tile_insulin_from_library", "quick_tile_food_from_library",
             "quick_tile_no_insulin_library", "quick_tile_no_food_library",
             "quick_tile_manual_name", "quick_tile_library_pick",
+            "quick_add_title", "quick_add_hint", "quick_add_insulin_section",
+            "quick_add_carbs_section", "quick_add_insulin_generic",
+            "quick_add_carbs_hint", "quick_add_crown_hint",
         )
         english = read("Common/src/wear/res/values/strings.xml")
         german = read("Common/src/wear/res/values-de/strings.xml")
@@ -151,6 +175,7 @@ class QuickAddTileLibraryTests(unittest.TestCase):
             "Trefferfläche", "aktive Kapsel", "Vorschau", "Preview",
             "ohne Linien",
             "glucy-schnellwahl-kachel-lklwym-preview.freebuff.site",
+            "QuickAddEntryScreen", "SLOT_ENTRY", "Krone", "crown",
         ):
             self.assertIn(needle, doc)
 
